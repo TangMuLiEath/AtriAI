@@ -61,6 +61,7 @@ const ICON = {
   chevronLeft: svg('<path d="M15 6l-6 6 6 6"/>', 16),
   chevron: svg('<path d="M6 9l6 6 6-6"/>', 14),
   check: svg('<path d="M5 12l5 5L20 7"/>', 14),
+  link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>', 16),
   // 细线枝叶 + 画框（黛绿）
   empty: `<svg width="96" height="96" viewBox="0 0 64 64" fill="none" aria-hidden="true">
     <defs><linearGradient id="pvGradE" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#2f6f5e"/><stop offset="1" stop-color="#1f3d35"/></linearGradient></defs>
@@ -214,6 +215,7 @@ function renderShell() {
         <a class="nav-item" href="${withToken('/api/export?format=csv')}" download title="导出 CSV"><span class="nav-icon">${svg('<path d="M3 6h18v12H3z"/><path d="M3 10h18M9 6v12"/>', 16)}</span><span class="nav-label">CSV</span></a>
         <a class="nav-item" href="${withToken('/api/export?format=md')}" download title="导出 Markdown"><span class="nav-icon">${svg('<path d="M4 5h16v14H4z"/><path d="M7 9v6M10 9l2 6 2-6M17 9v6"/>', 16)}</span><span class="nav-label">Markdown</span></a>
         <button class="nav-item" id="reload" title="刷新"><span class="nav-icon">${ICON.refresh}</span><span class="nav-label">刷新</span></button>
+        <button class="nav-item" id="copyAddr" title="复制服务器地址（填到扩展设置里）"><span class="nav-icon">${ICON.link}</span><span class="nav-label">复制服务器地址</span></button>
       </div>
       <div class="side-foot">
         <span class="dot ${connectionOk === null ? '' : connectionOk ? 'ok' : 'bad'}" id="statusDot"></span>
@@ -317,6 +319,7 @@ function bindShell() {
   });
 
   document.getElementById('reload')!.onclick = () => load(true, true);
+  document.getElementById('copyAddr')!.onclick = () => copyAddress();
 }
 
 function closeDrawer() {
@@ -439,10 +442,7 @@ function renderItems() {
             <li>扩展设置里填服务器地址和访问令牌，点「保存并测试连接」</li>
             <li>打开即梦的灵感页，鼠标移到图片或视频上，点左下角「保存提示词」</li>
           </ol>
-          <button class="btn accent" id="copyAddr">${ICON.copy}复制服务器地址</button>
         </div>`;
-    const copyAddr = document.getElementById('copyAddr');
-    if (copyAddr) copyAddr.onclick = copyAddress;
   } else {
     grid.innerHTML = items.map(cardHtml).join('');
     grid.querySelectorAll<HTMLElement>('.card').forEach((el) => {
