@@ -186,8 +186,6 @@ function navActive(): 'all' | 'image' | 'video' | 'fav' {
 function renderShell() {
   app.className = 'layout' + (sidebarCollapsed ? ' collapsed' : '');
   app.innerHTML = `
-    <div class="bg" aria-hidden="true"></div>
-
     <aside class="sidebar glass" id="sidebar" aria-label="导航">
       <div class="side-top">
         ${brandHtml()}
