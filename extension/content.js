@@ -66,7 +66,7 @@
       const btn = document.createElement('div');
       btn.className = 'pv-save-btn' + (card.isVideo ? ' pv-video' : '');
       btn.textContent = card.isVideo ? '▶ 保存视频提示词' : '保存提示词';
-      btn.title = '保存到 Prompt Vault';
+      btn.title = '保存到 AtriAI';
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -252,7 +252,7 @@
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
       setStatus(btn, json.duplicated ? 'exists' : 'saved', json.duplicated ? '已在库中' : '已保存 ✓');
-      toast(json.duplicated ? '这条之前已经保存过了' : '已保存到 Prompt Vault');
+      toast(json.duplicated ? '这条之前已经保存过了' : '已保存到 AtriAI');
     } catch (e) {
       setStatus(btn, 'error', '保存失败');
       toast(`保存失败：${e.message}`, 4000);

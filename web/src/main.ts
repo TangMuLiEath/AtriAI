@@ -31,33 +31,56 @@ interface Meta {
 }
 
 type Sort = 'newest' | 'oldest' | 'favorite';
+const APP_NAME = 'AtriAI';
+const APP_VERSION = 'v0.3';
 
 // ---------- 内联 SVG 图标（线性，1.5 描边） ----------
 const svg = (inner: string, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const ICON = {
-  logo: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/>', 20),
-  search: svg('<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>', 15),
+  // 字母 A + 星芒
+  logo: `<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <defs><linearGradient id="pvGrad" x1="0" y1="0" x2="32" y2="32"><stop offset="0" stop-color="#8b5cf6"/><stop offset="0.55" stop-color="#22d3ee"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs>
+    <path d="M8 26L16 5l8 21" stroke="url(#pvGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M11 18h10" stroke="url(#pvGrad)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M25 6v5M22.5 8.5h5" stroke="url(#pvGrad)" stroke-width="1.4" stroke-linecap="round"/>
+  </svg>`,
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>', 16),
   refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/>', 15),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 16),
   copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>', 14),
   star: svg('<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>', 14),
   download: svg('<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/>', 15),
   play: svg('<path d="M7 5v14l11-7z"/>', 18),
-  empty: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/><path d="M8 8.5h.01"/>', 64),
-  chevron: svg('<path d="M6 9l6 6 6-6"/>', 12),
+  all: svg('<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>', 16),
+  image: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/><path d="M8 8.5h.01"/>', 16),
+  video: svg('<rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>', 16),
+  tag: svg('<path d="M20 13l-7 7-9-9V4h7l9 9z"/><path d="M7.5 7.5h.01"/>', 14),
+  menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>', 16),
+  chevronLeft: svg('<path d="M15 6l-6 6 6 6"/>', 16),
+  empty: `<svg width="88" height="88" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+    <defs><linearGradient id="pvGradE" x1="0" y1="0" x2="48" y2="48"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+    <rect x="6" y="8" width="36" height="30" rx="4" stroke="url(#pvGradE)" stroke-width="1.6"/>
+    <path d="M6 30l9-9 7 7 5-5 15 15" stroke="url(#pvGradE)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M13 14h.01" stroke="url(#pvGradE)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M40 4v8M36 8h8" stroke="#f472b6" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>`,
 };
 
 const PLATFORM_LABELS: Record<string, string> = { jimeng: '即梦' };
 const platformName = (p: string) => PLATFORM_LABELS[p] || p;
 
 const TOKEN_KEY = 'pv_token';
+const SIDEBAR_KEY = 'pv_sidebar_collapsed';
 const app = document.getElementById('app')!;
 let token = localStorage.getItem(TOKEN_KEY) || '';
 let items: Item[] = [];
 let total = 0;
 let meta: Meta = { platforms: [], models: [], tags: [] };
-let showAllTags = false;
+let sidebarCollapsed = localStorage.getItem(SIDEBAR_KEY) === '1';
+let drawerOpen = false;
+let loading = false;
+let connectionOk: boolean | null = null;
 
 const filters = {
   q: '',
@@ -118,11 +141,16 @@ function toast(msg: string) {
   toastTimer = window.setTimeout(() => el?.classList.remove('show'), 1800);
 }
 
+function brandHtml(withSub = true) {
+  return `<div class="brand">${ICON.logo}<div class="brand-text"><span class="brand-name">${APP_NAME}</span>${withSub ? '<span class="brand-sub">提示词 AI 创作平台</span>' : ''}</div></div>`;
+}
+
 // ---------- 首次进入：填令牌 ----------
 function renderGate(err = '') {
+  app.className = 'gate-wrap';
   app.innerHTML = `
-    <div class="gate">
-      <div class="brand">${ICON.logo}<h2>Prompt Vault</h2></div>
+    <div class="gate glass">
+      ${brandHtml()}
       <p>输入服务器 .env 里的 ACCESS_TOKEN 进入提示词库。</p>
       <input id="tokenInput" type="password" placeholder="访问令牌" value="${escapeHtml(token)}" autocomplete="off" />
       <div class="err">${escapeHtml(err)}</div>
@@ -134,7 +162,9 @@ function renderGate(err = '') {
     try {
       await api('/api/items?limit=1');
       localStorage.setItem(TOKEN_KEY, token);
-      await load(true);
+      connectionOk = true;
+      renderShell();
+      await load(true, true);
     } catch (e) {
       renderGate((e as Error).message);
     }
@@ -145,38 +175,68 @@ function renderGate(err = '') {
   input.focus();
 }
 
-// ---------- 顶栏 + 筛选 chips ----------
-function renderShell() {
-  app.innerHTML = `
-    <div class="topbar">
-      <div class="brand">${ICON.logo}<h1>Prompt Vault</h1></div>
-      <div class="search">${ICON.search}<input id="q" type="search" placeholder="搜索提示词 / 标题 / 备注 / 作者 / 标签…" value="${escapeHtml(filters.q)}" aria-label="搜索" /></div>
-      <div class="segmented" id="media" role="group" aria-label="媒体类型">
-        <button data-v="" class="${filters.media === '' ? 'on' : ''}">全部</button>
-        <button data-v="image" class="${filters.media === 'image' ? 'on' : ''}">图片</button>
-        <button data-v="video" class="${filters.media === 'video' ? 'on' : ''}">视频</button>
-      </div>
-      <button class="icon-btn ${filters.favorite ? 'on' : ''}" id="fav" aria-label="只看收藏" title="只看收藏" aria-pressed="${filters.favorite}">${ICON.star}<span>收藏</span></button>
-      <select id="sort" class="select" aria-label="排序">
-        <option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>最新保存</option>
-        <option value="oldest" ${filters.sort === 'oldest' ? 'selected' : ''}>最早保存</option>
-        <option value="favorite" ${filters.sort === 'favorite' ? 'selected' : ''}>收藏优先</option>
-      </select>
-      <span class="count" id="count"></span>
-      <div class="export">
-        <button class="icon-btn" id="exportBtn" aria-label="导出" aria-haspopup="menu" aria-expanded="false" title="导出">${ICON.download}<span>导出</span></button>
-        <div class="menu" id="exportMenu" role="menu" hidden>
-          <a role="menuitem" href="${withToken('/api/export?format=json')}" download>JSON（完整备份）</a>
-          <a role="menuitem" href="${withToken('/api/export?format=csv')}" download>CSV（表格）</a>
-          <a role="menuitem" href="${withToken('/api/export?format=md')}" download>Markdown（可读文档）</a>
-        </div>
-      </div>
-      <button class="icon-btn" id="reload" aria-label="刷新" title="刷新">${ICON.refresh}<span>刷新</span></button>
-    </div>
-    <div class="chips" id="chips"></div>
-    <div class="grid" id="grid"></div>
-    <div class="more" id="more"></div>`;
+// ---------- 整体布局：侧边栏 + 主区 ----------
+function navActive(): 'all' | 'image' | 'video' | 'fav' {
+  if (filters.favorite) return 'fav';
+  if (filters.media === 'image') return 'image';
+  if (filters.media === 'video') return 'video';
+  return 'all';
+}
 
+function renderShell() {
+  app.className = 'layout' + (sidebarCollapsed ? ' collapsed' : '');
+  app.innerHTML = `
+    <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="grid-overlay"></span></div>
+
+    <aside class="sidebar glass" id="sidebar" aria-label="导航">
+      <div class="side-top">
+        ${brandHtml()}
+        <button class="icon-btn ghost collapse-btn" id="collapseBtn" aria-label="${sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'}" title="${sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'}">${ICON.chevronLeft}</button>
+      </div>
+      <nav class="nav" id="nav">
+        ${[['all', '全部提示词', ICON.all], ['image', '图片', ICON.image], ['video', '视频', ICON.video], ['fav', '收藏', ICON.star]]
+          .map(([k, label, icon]) => `<button class="nav-item ${navActive() === k ? 'on' : ''}" data-nav="${k}" title="${label}"><span class="nav-icon">${icon}</span><span class="nav-label">${label}</span></button>`)
+          .join('')}
+      </nav>
+      <div class="side-section">
+        <div class="side-title"><span class="nav-icon">${ICON.tag}</span><span class="nav-label">标签</span></div>
+        <div class="side-tags" id="sideTags"></div>
+      </div>
+      <div class="side-tools">
+        <div class="side-title"><span class="nav-icon">${ICON.download}</span><span class="nav-label">导出</span></div>
+        <a class="nav-item" href="${withToken('/api/export?format=json')}" download title="导出 JSON"><span class="nav-icon">${svg('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', 16)}</span><span class="nav-label">JSON</span></a>
+        <a class="nav-item" href="${withToken('/api/export?format=csv')}" download title="导出 CSV"><span class="nav-icon">${svg('<path d="M3 6h18v12H3z"/><path d="M3 10h18M9 6v12"/>', 16)}</span><span class="nav-label">CSV</span></a>
+        <a class="nav-item" href="${withToken('/api/export?format=md')}" download title="导出 Markdown"><span class="nav-icon">${svg('<path d="M4 5h16v14H4z"/><path d="M7 9v6M10 9l2 6 2-6M17 9v6"/>', 16)}</span><span class="nav-label">Markdown</span></a>
+        <button class="nav-item" id="reload" title="刷新"><span class="nav-icon">${ICON.refresh}</span><span class="nav-label">刷新</span></button>
+      </div>
+      <div class="side-foot">
+        <span class="dot ${connectionOk === null ? '' : connectionOk ? 'ok' : 'bad'}" id="statusDot"></span>
+        <span class="nav-label">${APP_NAME} ${APP_VERSION}</span>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="toolbar glass">
+        <button class="icon-btn ghost drawer-btn" id="drawerBtn" aria-label="打开菜单">${ICON.menu}</button>
+        <div class="search"><span class="search-icon">${ICON.search}</span><input id="q" type="search" placeholder="搜索提示词 / 标题 / 备注 / 作者 / 标签…" value="${escapeHtml(filters.q)}" aria-label="搜索" /></div>
+        <select id="sort" class="select" aria-label="排序">
+          <option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>最新保存</option>
+          <option value="oldest" ${filters.sort === 'oldest' ? 'selected' : ''}>最早保存</option>
+          <option value="favorite" ${filters.sort === 'favorite' ? 'selected' : ''}>收藏优先</option>
+        </select>
+        <span class="count" id="count"></span>
+      </header>
+      <div class="chips" id="chips"></div>
+      <div class="grid" id="grid"></div>
+      <div class="more" id="more"></div>
+    </div>`;
+
+  bindShell();
+  renderSidebarTags();
+  renderChips();
+}
+
+function bindShell() {
   const q = document.getElementById('q') as HTMLInputElement;
   let timer: number | undefined;
   q.addEventListener('input', () => {
@@ -187,46 +247,69 @@ function renderShell() {
     }, 250);
   });
 
-  document.querySelectorAll<HTMLButtonElement>('#media button').forEach((b) => {
-    b.onclick = async () => {
-      filters.media = b.dataset.v as '' | 'image' | 'video';
-      document.querySelectorAll('#media button').forEach((x) => x.classList.toggle('on', x === b));
-      await load(true);
-    };
-  });
-
-  document.getElementById('fav')!.onclick = async (e) => {
-    filters.favorite = !filters.favorite;
-    const b = e.currentTarget as HTMLElement;
-    b.classList.toggle('on', filters.favorite);
-    b.setAttribute('aria-pressed', String(filters.favorite));
-    await load(true);
-  };
-
   document.getElementById('sort')!.onchange = async (e) => {
     filters.sort = (e.target as HTMLSelectElement).value as Sort;
     localStorage.setItem('pv_sort', filters.sort);
     await load(true);
   };
 
-  const exportBtn = document.getElementById('exportBtn')!;
-  const exportMenu = document.getElementById('exportMenu')!;
-  exportBtn.onclick = (e) => {
-    e.stopPropagation();
-    const open = exportMenu.hidden;
-    exportMenu.hidden = !open;
-    exportBtn.setAttribute('aria-expanded', String(open));
-  };
-  document.addEventListener('click', () => {
-    exportMenu.hidden = true;
-    exportBtn.setAttribute('aria-expanded', 'false');
+  document.querySelectorAll<HTMLButtonElement>('#nav .nav-item[data-nav]').forEach((b) => {
+    b.onclick = async () => {
+      const nav = b.dataset.nav as 'all' | 'image' | 'video' | 'fav';
+      filters.favorite = nav === 'fav';
+      filters.media = nav === 'image' ? 'image' : nav === 'video' ? 'video' : '';
+      closeDrawer();
+      await load(true);
+    };
   });
 
-  renderChips();
-  document.getElementById('reload')!.onclick = () => load(true);
+  document.getElementById('collapseBtn')!.onclick = () => {
+    sidebarCollapsed = !sidebarCollapsed;
+    localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed ? '1' : '0');
+    app.classList.toggle('collapsed', sidebarCollapsed);
+  };
+
+  document.getElementById('drawerBtn')!.onclick = () => {
+    drawerOpen = !drawerOpen;
+    app.classList.toggle('drawer-open', drawerOpen);
+  };
+  document.addEventListener('click', (e) => {
+    if (!drawerOpen) return;
+    if (!(e.target as HTMLElement).closest('.sidebar') && !(e.target as HTMLElement).closest('#drawerBtn')) closeDrawer();
+  });
+
+  document.getElementById('reload')!.onclick = () => load(true, true);
 }
 
-function chipHtml(kind: 'platforms' | 'models' | 'tags', name: string, count: number, label?: string) {
+function closeDrawer() {
+  drawerOpen = false;
+  app.classList.remove('drawer-open');
+}
+
+function renderNavState() {
+  const active = navActive();
+  document.querySelectorAll<HTMLButtonElement>('#nav .nav-item[data-nav]').forEach((b) => b.classList.toggle('on', b.dataset.nav === active));
+}
+
+function renderSidebarTags() {
+  const box = document.getElementById('sideTags');
+  if (!box) return;
+  const tags = meta.tags.slice(0, 30);
+  box.innerHTML = tags.length
+    ? tags.map((t) => `<button class="side-tag ${filters.tags.has(t.name) ? 'on' : ''}" data-tag="${escapeHtml(t.name)}" title="${escapeHtml(t.name)}（${t.count}）"><span class="nav-label">${escapeHtml(t.name)}</span><span class="n">${t.count}</span></button>`).join('')
+    : '<span class="nav-label side-empty">保存后出现的标签会显示在这里</span>';
+  box.querySelectorAll<HTMLButtonElement>('.side-tag').forEach((b) => {
+    b.onclick = async () => {
+      const name = b.dataset.tag!;
+      if (filters.tags.has(name)) filters.tags.delete(name);
+      else filters.tags.add(name);
+      closeDrawer();
+      await load(true);
+    };
+  });
+}
+
+function chipHtml(kind: 'platforms' | 'models', name: string, count: number, label?: string) {
   const on = filters[kind].has(name);
   return `<button class="chip ${on ? 'on' : ''}" data-kind="${kind}" data-name="${escapeHtml(name)}" aria-pressed="${on}">${escapeHtml(label || name)}<span class="n">${count}</span></button>`;
 }
@@ -235,32 +318,20 @@ function renderChips() {
   const box = document.getElementById('chips');
   if (!box) return;
   const hasAnyFilter = filters.platforms.size || filters.models.size || filters.tags.size || filters.favorite || filters.media;
-  const tags = showAllTags ? meta.tags : meta.tags.slice(0, 24);
   const groups: string[] = [];
-  if (meta.platforms.length) {
-    groups.push(`<div class="chip-group"><span class="chip-label">平台</span>${meta.platforms.map((p) => chipHtml('platforms', p.name, p.count, platformName(p.name))).join('')}</div>`);
-  }
-  if (meta.models.length) {
-    groups.push(`<div class="chip-group"><span class="chip-label">模型</span>${meta.models.map((m) => chipHtml('models', m.name, m.count)).join('')}</div>`);
-  }
-  if (meta.tags.length) {
-    const more = meta.tags.length > 24 && !showAllTags ? `<button class="chip ghost" id="moreTags">更多标签 ▾</button>` : '';
-    groups.push(`<div class="chip-group"><span class="chip-label">标签</span>${tags.map((t) => chipHtml('tags', t.name, t.count)).join('')}${more}</div>`);
-  }
-  box.innerHTML = groups.length
-    ? groups.join('') + (hasAnyFilter ? `<button class="chip ghost clear" id="clearFilters">清除筛选</button>` : '')
-    : '';
+  if (meta.platforms.length) groups.push(`<div class="chip-group"><span class="chip-label">平台</span>${meta.platforms.map((p) => chipHtml('platforms', p.name, p.count, platformName(p.name))).join('')}</div>`);
+  if (meta.models.length) groups.push(`<div class="chip-group"><span class="chip-label">模型</span>${meta.models.map((m) => chipHtml('models', m.name, m.count)).join('')}</div>`);
+  if (hasAnyFilter) groups.push(`<button class="chip ghost clear" id="clearFilters">清除筛选</button>`);
+  box.innerHTML = groups.length ? groups.join('') : '';
   box.querySelectorAll<HTMLButtonElement>('.chip[data-kind]').forEach((c) => {
     c.onclick = async () => {
-      const set = filters[c.dataset.kind as 'platforms' | 'models' | 'tags'];
+      const set = filters[c.dataset.kind as 'platforms' | 'models'];
       const name = c.dataset.name!;
       if (set.has(name)) set.delete(name);
       else set.add(name);
       await load(true);
     };
   });
-  const moreTags = document.getElementById('moreTags');
-  if (moreTags) moreTags.onclick = () => { showAllTags = true; renderChips(); };
   const clear = document.getElementById('clearFilters');
   if (clear) clear.onclick = async () => {
     filters.platforms.clear();
@@ -273,7 +344,7 @@ function renderChips() {
 }
 
 // ---------- 卡片 ----------
-function cardHtml(it: Item) {
+function cardHtml(it: Item, index: number) {
   const metaParts = [escapeHtml(platformName(it.platform))];
   if (it.author) metaParts.push(escapeHtml(it.author));
   if (it.model) metaParts.push(escapeHtml(it.model));
@@ -285,7 +356,7 @@ function cardHtml(it: Item) {
     ? `<span class="badge">${ICON.play}${formatDuration(it.duration)}</span>${it.videoUrl ? `<video preload="none" muted playsinline loop src="${mediaUrl(it, 'video')}" poster="${mediaUrl(it, 'image')}"></video>` : ''}`
     : '';
   return `
-    <div class="card ${it.mediaType === 'video' ? 'is-video' : ''}" data-id="${it.id}" role="button" tabindex="0" aria-label="查看详情">
+    <div class="card glass ${it.mediaType === 'video' ? 'is-video' : ''}" data-id="${it.id}" role="button" tabindex="0" aria-label="查看详情" style="--i:${Math.min(index, 24)}">
       <div class="thumb">${thumb}${video}
         <div class="quick">
           <button class="qb" data-act="copy" aria-label="复制提示词" title="复制提示词">${ICON.copy}</button>
@@ -300,23 +371,40 @@ function cardHtml(it: Item) {
     </div>`;
 }
 
+function skeletonHtml() {
+  let out = '';
+  for (let i = 0; i < 8; i++) {
+    out += `<div class="card skeleton" style="--i:${i}"><div class="thumb" style="aspect-ratio:${[0.75, 1, 1.33, 0.8][i % 4]}"></div><div class="body"><div class="sk-line w90"></div><div class="sk-line w60"></div><div class="sk-line w40"></div></div></div>`;
+  }
+  return out;
+}
+
 function renderItems() {
+  renderNavState();
+  renderSidebarTags();
   const grid = document.getElementById('grid');
   if (!grid) return;
+  if (loading && !items.length) {
+    grid.innerHTML = skeletonHtml();
+    return;
+  }
   if (!items.length) {
     const filtered = filters.q || filters.platforms.size || filters.models.size || filters.tags.size || filters.favorite || filters.media;
     grid.innerHTML = filtered
-      ? `<div class="empty">${ICON.empty}<div class="title">没有匹配的内容</div><div class="desc">换个关键词或清除筛选试试</div></div>`
-      : `<div class="empty">
+      ? `<div class="empty glass">${ICON.empty}<div class="title">没有匹配的内容</div><div class="desc">换个关键词或清除筛选试试</div></div>`
+      : `<div class="empty glass">
           ${ICON.empty}
           <div class="title">还没有内容</div>
           <div class="desc">三步开始收集：</div>
           <ol class="steps">
-            <li>在 Edge / Chrome 安装 <b>Prompt Vault</b> 扩展（加载项目的 <code>extension/</code> 目录）</li>
+            <li>在 Edge / Chrome 安装 <b>${APP_NAME} 提示词助手</b> 扩展（加载项目的 <code>extension/</code> 目录）</li>
             <li>扩展设置里填服务器地址和访问令牌，点「保存并测试连接」</li>
             <li>打开即梦的灵感页，鼠标移到图片或视频上，点左下角「保存提示词」</li>
           </ol>
+          <button class="btn" id="copyAddr">${ICON.copy}复制服务器地址</button>
         </div>`;
+    const copyAddr = document.getElementById('copyAddr');
+    if (copyAddr) copyAddr.onclick = copyAddress;
   } else {
     grid.innerHTML = items.map(cardHtml).join('');
     grid.querySelectorAll<HTMLElement>('.card').forEach((el) => {
@@ -330,9 +418,6 @@ function renderItems() {
           if (act.dataset.act === 'copy') copyPrompt(it.prompt);
           else toggleFavorite(it, act);
           return;
-        }
-        if ((target as HTMLElement).tagName === 'VIDEO') {
-          // 点视频区域：打开详情播放，不在卡片里播
         }
         open();
       };
@@ -351,14 +436,23 @@ function renderItems() {
   }
 
   const count = document.getElementById('count');
-  if (count) count.textContent = `${total} 条`;
+  if (count) count.textContent = loading ? '加载中…' : `${total} 条`;
 
   const more = document.getElementById('more')!;
-  if (offset + PAGE < total) {
+  if (!loading && offset + PAGE < total) {
     more.innerHTML = `<button class="btn" id="moreBtn">加载更多（${items.length} / ${total}）</button>`;
     document.getElementById('moreBtn')!.onclick = () => load(false);
   } else {
     more.innerHTML = '';
+  }
+}
+
+async function copyAddress() {
+  try {
+    await navigator.clipboard.writeText(location.origin);
+    toast('已复制服务器地址');
+  } catch {
+    toast(`复制失败，地址：${location.origin}`);
   }
 }
 
@@ -394,10 +488,21 @@ async function toggleFavorite(it: Item, btn?: HTMLElement): Promise<Item | null>
   }
 }
 
+function setConnection(ok: boolean) {
+  connectionOk = ok;
+  const dot = document.getElementById('statusDot');
+  if (dot) {
+    dot.classList.toggle('ok', ok);
+    dot.classList.toggle('bad', !ok);
+  }
+}
+
 async function load(reset: boolean, reloadMeta = false) {
   if (reset) {
     offset = 0;
     items = [];
+    loading = true;
+    renderItems();
   }
   try {
     const params = new URLSearchParams({ limit: String(PAGE), offset: String(offset), sort: filters.sort });
@@ -411,14 +516,21 @@ async function load(reset: boolean, reloadMeta = false) {
     items = reset ? data.items : items.concat(data.items);
     total = data.total;
     offset = items.length;
-    if (!document.getElementById('grid')) renderShell();
+    setConnection(true);
     renderItems();
     if (reloadMeta || !meta.platforms.length) {
       meta = await api<Meta>('/api/meta');
       renderChips();
+      renderSidebarTags();
     }
   } catch (e) {
-    if ((e as Error).message !== 'unauthorized') toast((e as Error).message);
+    if ((e as Error).message !== 'unauthorized') {
+      setConnection(false);
+      toast((e as Error).message);
+    }
+  } finally {
+    loading = false;
+    renderItems();
   }
 }
 
@@ -440,10 +552,10 @@ async function openDetail(id: number) {
   const mask = document.createElement('div');
   mask.className = 'mask';
   mask.innerHTML = `
-    <div class="detail" role="dialog" aria-modal="true" aria-label="提示词详情">
+    <div class="detail glass" role="dialog" aria-modal="true" aria-label="提示词详情">
       <div class="pic">${media}</div>
       <div class="info">
-        <button class="close" id="dClose" aria-label="关闭（Esc）" title="关闭（Esc）">${ICON.close}</button>
+        <button class="icon-btn ghost close" id="dClose" aria-label="关闭（Esc）" title="关闭（Esc）">${ICON.close}</button>
         <div class="head">
           <h3>${it.title ? escapeHtml(it.title) : `#${it.id}`}</h3>
           <div class="sub">${metaHtml}${it.sourceUrl ? `<span class="sep">/</span><a href="${escapeHtml(it.sourceUrl)}" target="_blank" rel="noreferrer">原作品 ↗</a>` : ''}</div>
@@ -514,6 +626,7 @@ async function openDetail(id: number) {
       if (idx >= 0) items[idx] = updated;
       meta = await api<Meta>('/api/meta');
       renderChips();
+      renderSidebarTags();
       renderItems();
       toast('已保存修改');
     } catch (e) {
@@ -529,6 +642,7 @@ async function openDetail(id: number) {
       total -= 1;
       meta = await api<Meta>('/api/meta');
       renderChips();
+      renderSidebarTags();
       renderItems();
       close();
       toast('已删除');
