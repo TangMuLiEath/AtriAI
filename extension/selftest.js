@@ -1,6 +1,12 @@
 // 适配器逻辑的离线自检：node extension/selftest.js
-const { findObjectsByKeyValue, extractPrompt, findVideoUrl, findDuration, findAspectRatio, numberToRatio } = require('./adapters.js');
+const { findObjectsByKeyValue, extractPrompt, findVideoUrl, findDuration, findAspectRatio, numberToRatio, idFromDetailHref } = require('./adapters.js');
 const assert = require('node:assert');
+
+// 链接 → 作品 ID：兼容旧 /detail/ 与新 /ai-tool/work-detail/，排除 activity-detail
+assert.equal(idFromDetailHref('/detail/abc123456'), 'abc123456');
+assert.equal(idFromDetailHref('/ai-tool/work-detail/7678545402018237705?workDetailType=Image&itemType=9'), '7678545402018237705');
+assert.equal(idFromDetailHref('/ai-tool/work-detail/7699409673690320152?workDetailType=ShowcaseVideo&itemType=210'), '7699409673690320152');
+assert.equal(idFromDetailHref('/ai-tool/activity-detail/2026-806-dreamina-weekly-challenge'), null);
 
 const apiResponse = {
   data: {

@@ -67,6 +67,8 @@ export class Db {
       connectionLimit: 5,
       charset: 'utf8mb4',
       timezone: 'Z',
+      // MySQL 8 默认 caching_sha2_password，容器内首次连接需要取服务器公钥
+      allowPublicKeyRetrieval: true,
     });
   }
 

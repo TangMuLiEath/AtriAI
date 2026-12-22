@@ -139,7 +139,14 @@ function pickCardImage(card) {
     const src = img.currentSrc || img.src || '';
     return src && !src.startsWith('data:') && !img.closest('[class*="avatar" i]');
   });
-  if (!imgs.length) return null;
+  if (!imgs.length) {
+    // 视频作品卡片可能只有 <video>，回退取 poster
+    const posters = [...card.querySelectorAll('video[poster]')]
+      .map((v) => v.getAttribute('poster') || '')
+      .filter((src) => src && !src.startsWith('data:'));
+    if (posters.length) return posters[0];
+    return null;
+  }
   imgs.sort((a, b) => {
     const ar = (a.clientWidth || a.naturalWidth) * (a.clientHeight || a.naturalHeight);
     const br = (b.clientWidth || b.naturalWidth) * (b.clientHeight || b.naturalHeight);
@@ -156,7 +163,8 @@ function detectVideo(card) {
 }
 
 function idFromDetailHref(href) {
-  const m = href.match(/\/detail\/([A-Za-z0-9_-]{6,})/);
+  // 同时兼容 /detail/<id> 与 /ai-tool/work-detail/<id>?query
+  const m = href.match(/\/(?:work-)?detail\/([A-Za-z0-9_-]{6,})/);
   return m ? m[1] : null;
 }
 
@@ -168,7 +176,7 @@ const jimeng = {
   },
   findCards(root) {
     const cards = [];
-    for (const a of root.querySelectorAll('a[href*="/detail/"]')) {
+    for (const a of root.querySelectorAll('a[href*="/detail/"], a[href*="/work-detail/"]')) {
       const href = a.getAttribute('href') || '';
       const externalId = idFromDetailHref(href);
       if (!externalId) continue;
@@ -211,7 +219,7 @@ const jimeng = {
 const adapters = [jimeng];
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { PLATFORMS, adapters, findObjectsByKeyValue, extractPrompt, findVideoUrl, findDuration, findAspectRatio, numberToRatio, detectVideo };
+  module.exports = { PLATFORMS, adapters, findObjectsByKeyValue, extractPrompt, findVideoUrl, findDuration, findAspectRatio, numberToRatio, detectVideo, idFromDetailHref };
 } else {
   window.__pvAdapters = adapters;
   window.__pvPlatforms = PLATFORMS;
