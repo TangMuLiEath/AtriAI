@@ -123,13 +123,23 @@ svg { display: block; }
 
 /* ---------- 侧边栏 ---------- */
 .sidebar {
-  position: sticky; top: 0; align-self: flex-start;
+  position: sticky; top: 0; align-self: flex-start; z-index: 2;
   display: flex; flex-direction: column; gap: 18px;
   width: var(--sidebar-w); height: 100vh; padding: 16px 12px 14px;
   background: var(--sidebar-bg); border: 0; border-right: 1px solid var(--line); box-shadow: none;
   overflow: hidden auto;
   transition: width var(--transition);
 }
+/* 侧边栏两侧「缠藤立柱」：细线藤蔓沿左右边缘螺旋缠绕， grapes 点缀烫金 */
+.sidebar::before, .sidebar::after {
+  content: ''; position: fixed; top: 0; bottom: 0; width: 36px; z-index: 0; pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='220' viewBox='0 0 36 220'><g fill='none' stroke-linecap='round' stroke-linejoin='round'><path d='M18 0V220' stroke='%235f7f70' stroke-opacity='0.18' stroke-width='1'/><g stroke='%235f7f70' stroke-opacity='0.32' stroke-width='1.2'><path d='M18 0C30 18 30 37 18 55C6 73 6 92 18 110C30 128 30 147 18 165C6 183 6 202 18 220'/><path d='M27 30c4-6 11-8 17-6-3 6-10 8-17 6z'/><path d='M27 30c4 6 11 8 17 6-3-6-10-8-17-6z'/><path d='M9 86c-4-6-11-8-17-6 3 6 10 8 17 6z'/><path d='M9 86c-4 6-11 8-17 6 3-6 10-8 17-6z'/><path d='M9 195c-4-6-11-8-17-6 3 6 10 8 17 6z'/><path d='M9 195c-4 6-11 8-17 6 3-6 10-8 17-6z'/><path d='M26 138c7 3 10 9 7 14-2 4-8 3-8-1 0-3 4-4 6-1'/><path d='M10 110c-7-3-10-9-7-14 2-4 8-3 8 1 0 3-4 4-6 1'/></g><g stroke='%23b08d57' stroke-opacity='0.45' stroke-width='1'><circle cx='23' cy='148' r='2.4'/><circle cx='28.5' cy='148' r='2.4'/><circle cx='25.8' cy='153' r='2.4'/><circle cx='25.8' cy='158' r='2'/></g></g></svg>") repeat-y center top / 36px 220px;
+}
+.sidebar::before { left: 0; }
+.sidebar::after { left: calc(var(--sidebar-w) - 18px); }
+.layout.collapsed .sidebar::after { left: calc(var(--sidebar-w-collapsed) - 18px); }
+.sidebar > * { position: relative; z-index: 1; }
+@media (max-width: 960px) { .sidebar::before, .sidebar::after { display: none; } }
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
 .collapse-btn { flex: none; }
 .layout.collapsed .sidebar { width: var(--sidebar-w-collapsed); }
