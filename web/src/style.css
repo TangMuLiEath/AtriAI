@@ -88,27 +88,27 @@ svg { display: block; }
   background-repeat: repeat, no-repeat, no-repeat;
   background-size: 160px 160px, auto, auto;
 }
-/* 信笺内框 + 两角藤蔓 */
+/* 信笺内框 + 两侧「缠藤立柱」：藤蔓沿内容区左右边线螺旋缠绕 */
 .main::after {
   content: ''; position: fixed; top: 14px; right: 14px; bottom: 14px; left: calc(var(--sidebar-w) + 14px); z-index: 0; pointer-events: none;
   border: 1px solid rgba(95, 127, 112, 0.15);
   background-image:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'><defs><g id='lf'><path d='M0 0C8-12 24-16 38-10C30 4 12 8 0 0Z'/><path d='M3-1C14-4 26-7 38-10'/></g><g id='bd'><path d='M0 0C-6-6-6-16 0-20C6-16 6-6 0 0Z'/><path d='M0 0V10'/></g><g id='td'><path d='M0 0C12-10 26-4 24 8C22 18 10 18 8 10C6 4 14 2 16 8'/></g></defs><g fill='none' stroke='%235f7f70' stroke-opacity='0.3' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><path d='M556 10C480 60 430 120 405 200C385 262 390 330 340 400'/><use href='%23lf' transform='translate(520 34) rotate(200) scale(0.9)'/><use href='%23lf' transform='translate(478 74) rotate(-25)'/><use href='%23lf' transform='translate(440 118) rotate(205) scale(0.85)'/><use href='%23lf' transform='translate(410 166) rotate(-15) scale(0.95)'/><use href='%23lf' transform='translate(393 216) rotate(210) scale(0.8)'/><use href='%23lf' transform='translate(387 268) rotate(-20) scale(0.9)'/><use href='%23lf' transform='translate(372 320) rotate(215) scale(0.75)'/><use href='%23lf' transform='translate(350 364) rotate(-30) scale(0.85)'/><use href='%23bd' transform='translate(338 402) rotate(-15) scale(0.9)'/><use href='%23bd' transform='translate(350 412) rotate(20) scale(0.7)'/><use href='%23td' transform='translate(300 420) scale(0.9)'/><use href='%23td' transform='translate(556 12) rotate(60) scale(0.8)'/><circle cx='330' cy='418' r='2'/><circle cx='322' cy='426' r='1.4'/><circle cx='340' cy='424' r='1.2'/></g></svg>"),
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'><defs><g id='lf'><path d='M0 0C8-12 24-16 38-10C30 4 12 8 0 0Z'/><path d='M3-1C14-4 26-7 38-10'/></g><g id='bd'><path d='M0 0C-6-6-6-16 0-20C6-16 6-6 0 0Z'/><path d='M0 0V10'/></g><g id='td'><path d='M0 0C12-10 26-4 24 8C22 18 10 18 8 10C6 4 14 2 16 8'/></g></defs><g fill='none' stroke='%235f7f70' stroke-opacity='0.3' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round' transform='rotate(180 280 280)'><path d='M556 10C480 60 430 120 405 200C385 262 390 330 340 400'/><use href='%23lf' transform='translate(520 34) rotate(200) scale(0.9)'/><use href='%23lf' transform='translate(478 74) rotate(-25)'/><use href='%23lf' transform='translate(440 118) rotate(205) scale(0.85)'/><use href='%23lf' transform='translate(410 166) rotate(-15) scale(0.95)'/><use href='%23lf' transform='translate(393 216) rotate(210) scale(0.8)'/><use href='%23lf' transform='translate(387 268) rotate(-20) scale(0.9)'/><use href='%23lf' transform='translate(372 320) rotate(215) scale(0.75)'/><use href='%23lf' transform='translate(350 364) rotate(-30) scale(0.85)'/><use href='%23bd' transform='translate(338 402) rotate(-15) scale(0.9)'/><use href='%23bd' transform='translate(350 412) rotate(20) scale(0.7)'/><use href='%23td' transform='translate(300 420) scale(0.9)'/><circle cx='330' cy='418' r='2'/><circle cx='322' cy='426' r='1.4'/><circle cx='340' cy='424' r='1.2'/></g></svg>");
-  background-repeat: no-repeat, no-repeat;
-  background-position: right -24px top -24px, left -24px bottom -24px;
-  background-size: 560px 560px, 560px 560px;
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='320' viewBox='0 0 44 320'><g fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='%235f7f70' stroke-opacity='0.3' stroke-width='1.2'><path d='M22 0C36 24 36 56 22 80C8 104 8 136 22 160C36 184 36 216 22 240C8 264 8 296 22 320'/><path d='M32 46c3-5 9-7 12-5-2 5-8 6-12 5z'/><path d='M32 46c3 5 9 6 12 4-2-5-8-6-12-4z'/><path d='M12 126c-3-5-9-7-12-5 2 5 8 6 12 5z'/><path d='M12 126c-3 5-9 6-12 4 2-5 8-6 12-4z'/><path d='M32 206c7 3 10 9 7 14-2 4-8 3-8-1 0-3 4-4 6-1'/><path d='M12 286c-3-5-9-7-12-5 2 5 8 6 12 5z'/><path d='M12 286c-3 5-9 6-12 4 2-5 8-6 12-4z'/></g><g stroke='%23b08d57' stroke-opacity='0.5' stroke-width='1'><circle cx='26' cy='216' r='2.4'/><circle cx='31' cy='216' r='2.4'/><circle cx='28.5' cy='221' r='2.4'/><circle cx='28.5' cy='226' r='2'/></g></g></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='320' viewBox='0 0 44 320'><g fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='%235f7f70' stroke-opacity='0.3' stroke-width='1.2'><path d='M22 0C36 24 36 56 22 80C8 104 8 136 22 160C36 184 36 216 22 240C8 264 8 296 22 320'/><path d='M32 46c3-5 9-7 12-5-2 5-8 6-12 5z'/><path d='M32 46c3 5 9 6 12 4-2-5-8-6-12-4z'/><path d='M12 126c-3-5-9-7-12-5 2 5 8 6 12 5z'/><path d='M12 126c-3 5-9 6-12 4 2-5 8-6 12-4z'/><path d='M32 206c7 3 10 9 7 14-2 4-8 3-8-1 0-3 4-4 6-1'/><path d='M12 286c-3-5-9-7-12-5 2 5 8 6 12 5z'/><path d='M12 286c-3 5-9 6-12 4 2-5 8-6 12-4z'/></g><g stroke='%23b08d57' stroke-opacity='0.5' stroke-width='1'><circle cx='26' cy='216' r='2.4'/><circle cx='31' cy='216' r='2.4'/><circle cx='28.5' cy='221' r='2.4'/><circle cx='28.5' cy='226' r='2'/></g></g></svg>");
+  background-repeat: repeat-y, repeat-y;
+  background-position: right -22px top 0, left -22px top 0;
+  background-size: 44px 320px, 44px 320px;
 }
 .main > * { position: relative; z-index: 1; }
 .layout.collapsed .main::before { left: var(--sidebar-w-collapsed); }
 .layout.collapsed .main::after { left: calc(var(--sidebar-w-collapsed) + 14px); }
 @media (max-width: 960px) {
   .main::before, .layout.collapsed .main::before { left: 0; background-size: 160px 160px, auto, auto; }
-  .main::after, .layout.collapsed .main::after { left: 14px; background-size: 380px 380px; }
+  .main::after, .layout.collapsed .main::after { left: 14px; }
 }
 @media (max-width: 640px) {
   .main::before { background-image: none; background: var(--bg); }
-  .main::after { background-size: 260px 260px; }
+  .main::after { border-color: transparent; background-image: none; }
 }
 
 /* ---------- 布局 ---------- */
@@ -123,23 +123,13 @@ svg { display: block; }
 
 /* ---------- 侧边栏 ---------- */
 .sidebar {
-  position: sticky; top: 0; align-self: flex-start; z-index: 2;
+  position: sticky; top: 0; align-self: flex-start;
   display: flex; flex-direction: column; gap: 18px;
   width: var(--sidebar-w); height: 100vh; padding: 16px 12px 14px;
   background: var(--sidebar-bg); border: 0; border-right: 1px solid var(--line); box-shadow: none;
   overflow: hidden auto;
   transition: width var(--transition);
 }
-/* 侧边栏两侧「缠藤立柱」：细线藤蔓沿左右边缘螺旋缠绕， grapes 点缀烫金 */
-.sidebar::before, .sidebar::after {
-  content: ''; position: fixed; top: 0; bottom: 0; width: 36px; z-index: 0; pointer-events: none;
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='220' viewBox='0 0 36 220'><g fill='none' stroke-linecap='round' stroke-linejoin='round'><path d='M18 0V220' stroke='%235f7f70' stroke-opacity='0.18' stroke-width='1'/><g stroke='%235f7f70' stroke-opacity='0.32' stroke-width='1.2'><path d='M18 0C30 18 30 37 18 55C6 73 6 92 18 110C30 128 30 147 18 165C6 183 6 202 18 220'/><path d='M27 30c4-6 11-8 17-6-3 6-10 8-17 6z'/><path d='M27 30c4 6 11 8 17 6-3-6-10-8-17-6z'/><path d='M9 86c-4-6-11-8-17-6 3 6 10 8 17 6z'/><path d='M9 86c-4 6-11 8-17 6 3-6 10-8 17-6z'/><path d='M9 195c-4-6-11-8-17-6 3 6 10 8 17 6z'/><path d='M9 195c-4 6-11 8-17 6 3-6 10-8 17-6z'/><path d='M26 138c7 3 10 9 7 14-2 4-8 3-8-1 0-3 4-4 6-1'/><path d='M10 110c-7-3-10-9-7-14 2-4 8-3 8 1 0 3-4 4-6 1'/></g><g stroke='%23b08d57' stroke-opacity='0.45' stroke-width='1'><circle cx='23' cy='148' r='2.4'/><circle cx='28.5' cy='148' r='2.4'/><circle cx='25.8' cy='153' r='2.4'/><circle cx='25.8' cy='158' r='2'/></g></g></svg>") repeat-y center top / 36px 220px;
-}
-.sidebar::before { left: 0; }
-.sidebar::after { left: calc(var(--sidebar-w) - 18px); }
-.layout.collapsed .sidebar::after { left: calc(var(--sidebar-w-collapsed) - 18px); }
-.sidebar > * { position: relative; z-index: 1; }
-@media (max-width: 960px) { .sidebar::before, .sidebar::after { display: none; } }
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
 .collapse-btn { flex: none; }
 .layout.collapsed .sidebar { width: var(--sidebar-w-collapsed); }
