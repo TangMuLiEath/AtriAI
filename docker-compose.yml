@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    image: prompt-vault:latest
+    container_name: prompt-vault
+    restart: unless-stopped
+    ports:
+      # 只绑宿主机回环，对外由 Nginx 的 8080 反代
+      - "127.0.0.1:3001:3001"
+    env_file: .env
+    environment:
+      # MySQL 跑在宿主机（或别的 bridge 网络的容器），通过 host-gateway 访问 127.0.0.1:3306
+      DB_HOST: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/app/data

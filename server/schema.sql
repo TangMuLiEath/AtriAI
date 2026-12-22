@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS prompt_item (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  platform VARCHAR(32) NOT NULL,
+  external_id VARCHAR(128) NOT NULL,
+  prompt MEDIUMTEXT NOT NULL,
+  negative_prompt MEDIUMTEXT NULL,
+  model VARCHAR(128) NULL,
+  image_path VARCHAR(512) NULL,
+  image_width INT NULL,
+  image_height INT NULL,
+  image_mime VARCHAR(64) NULL,
+  source_url VARCHAR(1024) NULL,
+  title VARCHAR(512) NULL,
+  author VARCHAR(255) NULL,
+  note MEDIUMTEXT NULL,
+  tags JSON NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_platform_external (platform, external_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

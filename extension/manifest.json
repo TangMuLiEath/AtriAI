@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Prompt Vault 保存助手",
+  "version": "0.1.0",
+  "description": "在即梦等平台的图片角落注入「保存提示词」按钮，一键把提示词和图片存进你的 Prompt Vault。",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "action": {
+    "default_title": "Prompt Vault",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://jimeng.jianying.com/*"],
+      "js": ["adapters.js", "content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://jimeng.jianying.com/*"],
+      "js": ["hook-main.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    }
+  ]
+}

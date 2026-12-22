@@ -1,0 +1,15 @@
+# 依赖与构建产物
+node_modules/
+dist/
+server/dist/
+web/dist/
+
+# 本地数据
+data/
+.env
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
