@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Prompt Vault 保存助手",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "在即梦等平台的图片角落注入「保存提示词」按钮，一键把提示词和图片存进你的 Prompt Vault。",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],

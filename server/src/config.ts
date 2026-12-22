@@ -5,6 +5,7 @@ export interface Config {
   port: number;
   dataDir: string;
   imagesDir: string;
+  videosDir: string;
   webDistDir: string;
   db: { host: string; port: number; user: string; password: string; database: string };
   accessToken: string;
@@ -35,6 +36,7 @@ export async function loadConfig(rootDir: string): Promise<Config> {
     port: Number(process.env.PORT || 3001),
     dataDir,
     imagesDir: path.join(dataDir, 'images'),
+    videosDir: path.join(dataDir, 'videos'),
     webDistDir: process.env.WEB_DIST_DIR || path.join(rootDir, 'web', 'dist'),
     db: {
       host: process.env.DB_HOST || 'host.docker.internal',

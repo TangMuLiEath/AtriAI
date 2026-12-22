@@ -64,8 +64,8 @@
       if (marked.has(card.el)) continue;
       if (!card.el.style.position || card.el.style.position === 'static') card.el.style.position = 'relative';
       const btn = document.createElement('div');
-      btn.className = 'pv-save-btn';
-      btn.textContent = '保存提示词';
+      btn.className = 'pv-save-btn' + (card.isVideo ? ' pv-video' : '');
+      btn.textContent = card.isVideo ? '▶ 保存视频提示词' : '保存提示词';
       btn.title = '保存到 Prompt Vault';
       btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -140,6 +140,15 @@
     throw new Error(reply?.error || '图片下载失败');
   }
 
+  const VIDEO_MAX_BYTES = 300 * 1024 * 1024;
+  async function fetchVideo(videoUrl) {
+    const res = await fetch(videoUrl, { credentials: 'include' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const len = Number(res.headers.get('content-length') || '0');
+    if (len > VIDEO_MAX_BYTES) throw new Error(`视频 ${(len / 1048576).toFixed(0)}MB 超过 300MB 限制`);
+    return await res.blob();
+  }
+
   function manualPrompt(defaultText) {
     return new Promise((resolve) => {
       const mask = document.createElement('div');
@@ -193,7 +202,21 @@
       try {
         blob = await fetchImage(card.imageUrl);
       } catch (e) {
-        toast(`图片下载失败（${e.message}），将只保存提示词`);
+        toast(`封面下载失败（${e.message}），将只保存提示词`);
+      }
+
+      // 视频作品：从接口数据里取视频地址并下载
+      const wantVideo = card.isVideo || !!meta?.videoUrl;
+      let videoBlob = null;
+      if (wantVideo && meta?.videoUrl) {
+        setStatus(btn, 'saving', '下载视频中…');
+        try {
+          videoBlob = await fetchVideo(meta.videoUrl);
+        } catch (e) {
+          toast(`视频下载失败（${e.message}），将保存封面和提示词`, 3500);
+        }
+      } else if (wantVideo) {
+        toast('这是视频作品，但没抓到视频地址，将保存封面和提示词', 3500);
       }
 
       const width = card.el.querySelector('img')?.naturalWidth || null;
@@ -203,8 +226,12 @@
         platform: adapter.id,
         externalId: card.externalId,
         prompt,
+        mediaType: videoBlob ? 'video' : 'image',
         negativePrompt: meta?.negativePrompt || null,
         model: meta?.model || null,
+        aspectRatio: meta?.aspectRatio || null,
+        duration: meta?.duration || null,
+        hasAudio: meta?.hasAudio ?? null,
         sourceUrl: card.sourceUrl,
         title: meta?.title || null,
         author: meta?.author || null,
@@ -212,6 +239,10 @@
         imageHeight: height,
       }));
       if (blob) fd.append('image', blob, 'cover.bin');
+      if (videoBlob) {
+        setStatus(btn, 'saving', '上传视频中…');
+        fd.append('video', videoBlob, 'video.bin');
+      }
 
       const res = await fetch(cfg.serverUrl.replace(/\/$/, '') + '/api/items', {
         method: 'POST',

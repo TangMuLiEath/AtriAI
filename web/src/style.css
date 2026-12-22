@@ -206,6 +206,89 @@ svg { display: block; }
 }
 .toast.show { opacity: 1; }
 
+/* ---------- 筛选 chips ---------- */
+.chips {
+  display: flex; flex-direction: column; gap: 8px;
+  max-width: 1600px; margin: 0 auto; padding: 14px 24px 0;
+}
+.chip-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip-label { width: 32px; font-size: 11px; letter-spacing: 0.04em; color: var(--muted); flex: none; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 999px; background: transparent;
+  font-size: 12px; color: var(--text); cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+.chip .n { font: 11px/1 var(--mono); color: var(--muted); }
+.chip:hover { border-color: var(--line-strong); }
+.chip.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.chip.on .n { color: rgba(255, 255, 255, 0.7); }
+.chip.ghost { border-style: dashed; color: var(--muted); }
+.chip.clear { margin-left: auto; }
+
+/* ---------- 分段控件 / 收藏态 ---------- */
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.segmented button {
+  height: 32px; padding: 0 12px; border: 0; border-right: 1px solid var(--line);
+  background: var(--card); font-size: 13px; color: var(--muted); cursor: pointer;
+  transition: color var(--transition), background var(--transition);
+}
+.segmented button:last-child { border-right: 0; }
+.segmented button:hover { color: var(--text); }
+.segmented button.on { color: var(--text); background: var(--accent-soft); font-weight: 500; }
+.icon-btn.on { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+
+/* ---------- 导出菜单 ---------- */
+.export { position: relative; }
+.export .menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 200px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px;
+}
+.export .menu a { display: block; padding: 8px 10px; font-size: 13px; color: var(--text); text-decoration: none; border-radius: 4px; }
+.export .menu a:hover { background: var(--bg); }
+
+/* ---------- 卡片媒体区 ---------- */
+.card .thumb img, .card .thumb video, .card .thumb .thumb-blank { width: 100%; display: block; }
+.card .thumb .thumb-blank { min-height: 120px; background: #eef0f3; }
+.card .thumb video { position: absolute; inset: 0; height: 100%; object-fit: cover; opacity: 0; transition: opacity 160ms ease; }
+.card.playing .thumb video { opacity: 1; }
+.card .thumb img { object-fit: cover; }
+
+.badge {
+  position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 7px; border-radius: 4px; background: rgba(17, 24, 39, 0.78); color: #fff;
+  font: 11px/1.4 var(--mono); pointer-events: none;
+}
+.badge svg { width: 11px; height: 11px; fill: currentColor; stroke: none; }
+
+.quick {
+  position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0;
+  transition: opacity var(--transition);
+}
+.card:hover .quick, .card:focus-within .quick { opacity: 1; }
+.qb {
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255, 255, 255, 0.92); color: var(--text); cursor: pointer;
+  transition: border-color var(--transition);
+}
+.qb:hover { border-color: var(--text); }
+.qb.on { color: var(--text); background: var(--accent-soft); }
+.qb.on svg { fill: currentColor; }
+
+/* ---------- 空状态引导 ---------- */
+.empty .steps { display: inline-block; margin: 14px auto 0; padding: 0; list-style: none; counter-reset: step; text-align: left; }
+.empty .steps li { position: relative; padding-left: 30px; margin: 8px 0; font-size: 13px; color: var(--text); counter-increment: step; }
+.empty .steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 1px;
+  width: 20px; height: 20px; border: 1px solid var(--line-strong); border-radius: 50%;
+  font: 11px/18px var(--mono); text-align: center; color: var(--muted);
+}
+.empty code { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; font: 12px var(--mono); }
+
+.label-row { display: flex; justify-content: space-between; align-items: baseline; }
+.label-row label { margin-bottom: 6px; }
+.count-hint { font: 11px/1 var(--mono); color: var(--muted); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
