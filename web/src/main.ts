@@ -18,6 +18,18 @@ interface Item {
   createdAt: string;
 }
 
+// ---------- 内联 SVG 图标（线性，1.5 描边） ----------
+const svg = (inner: string, size = 16) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const ICON = {
+  logo: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/>', 20),
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>', 15),
+  refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/>', 15),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 16),
+  copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>', 14),
+  empty: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/><path d="M8 8.5h.01"/>', 64),
+};
+
 const TOKEN_KEY = 'pv_token';
 const app = document.getElementById('app')!;
 let token = localStorage.getItem(TOKEN_KEY) || '';
@@ -52,21 +64,31 @@ function imageUrl(item: Item) {
   return item.imageUrl ? `${item.imageUrl}?token=${encodeURIComponent(token)}` : '';
 }
 
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
+let toastTimer: number | undefined;
 function toast(msg: string) {
-  const el = document.createElement('div');
-  el.className = 'toast';
+  let el = document.querySelector<HTMLElement>('.toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'toast';
+    document.body.appendChild(el);
+  }
   el.textContent = msg;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1800);
+  requestAnimationFrame(() => el!.classList.add('show'));
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el?.classList.remove('show'), 1800);
 }
 
 // ---------- 首次进入：填令牌 ----------
 function renderGate(err = '') {
   app.innerHTML = `
     <div class="gate">
-      <h2>Prompt Vault</h2>
-      <p style="color:#666;font-size:13px">输入服务器 .env 里的 ACCESS_TOKEN 进入提示词库。</p>
-      <input id="tokenInput" type="password" placeholder="访问令牌" value="${escapeHtml(token)}" />
+      <div class="brand">${ICON.logo}<h2>Prompt Vault</h2></div>
+      <p>输入服务器 .env 里的 ACCESS_TOKEN 进入提示词库。</p>
+      <input id="tokenInput" type="password" placeholder="访问令牌" value="${escapeHtml(token)}" autocomplete="off" />
       <div class="err">${escapeHtml(err)}</div>
       <button class="btn primary" id="tokenGo">进入</button>
     </div>`;
@@ -88,25 +110,21 @@ function renderGate(err = '') {
 }
 
 // ---------- 列表 ----------
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
-
 function renderShell() {
   app.innerHTML = `
     <div class="topbar">
-      <h1>Prompt Vault</h1>
-      <input id="q" type="search" placeholder="搜索提示词 / 备注 / 作者…" value="${escapeHtml(filterQuery)}" />
-      <select id="platform">
+      <div class="brand">${ICON.logo}<h1>Prompt Vault</h1></div>
+      <div class="search">${ICON.search}<input id="q" type="search" placeholder="搜索提示词 / 备注 / 作者…" value="${escapeHtml(filterQuery)}" aria-label="搜索" /></div>
+      <select id="platform" class="select" aria-label="平台筛选">
         <option value="">全部平台</option>
         <option value="jimeng" ${filterPlatform === 'jimeng' ? 'selected' : ''}>即梦</option>
       </select>
-      <select id="tag"></select>
+      <select id="tag" class="select" aria-label="标签筛选"></select>
       <span class="count" id="count"></span>
-      <button class="btn" id="reload">刷新</button>
+      <button class="icon-btn" id="reload" aria-label="刷新" title="刷新">${ICON.refresh}刷新</button>
     </div>
     <div class="grid" id="grid"></div>
-    <div id="more"></div>`;
+    <div class="more" id="more"></div>`;
 
   const q = document.getElementById('q') as HTMLInputElement;
   let timer: number | undefined;
@@ -139,42 +157,61 @@ function renderTagSelect() {
   };
 }
 
+function platformName(p: string) {
+  return p === 'jimeng' ? '即梦' : p;
+}
+
 function renderItems() {
   const grid = document.getElementById('grid');
   if (!grid) return;
   if (!items.length) {
-    grid.innerHTML = `<div class="empty" style="column-span:all">还没有内容。到即梦页面，点图片左下角的「保存提示词」试试。</div>`;
-    return;
+    const hint = filterQuery || filterPlatform || filterTag ? '换个条件试试' : '到即梦页面，点图片左下角的「保存提示词」';
+    grid.innerHTML = `
+      <div class="empty">
+        ${ICON.empty}
+        <div class="title">还没有内容</div>
+        <div class="desc">${escapeHtml(hint)}</div>
+      </div>`;
+  } else {
+    grid.innerHTML = items.map(cardHtml).join('');
+    grid.querySelectorAll<HTMLElement>('.card').forEach((el) => {
+      const open = () => openDetail(Number(el.dataset.id));
+      el.onclick = open;
+      el.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          open();
+        }
+      };
+    });
   }
-  grid.innerHTML = items
-    .map(
-      (it) => `
-    <div class="card" data-id="${it.id}">
-      ${it.imageUrl ? `<img loading="lazy" src="${imageUrl(it)}" alt="" />` : ''}
-      <div class="body">
-        <div class="prompt">${escapeHtml(it.prompt)}</div>
-        <div class="meta">
-          <span>${it.platform === 'jimeng' ? '即梦' : escapeHtml(it.platform)}${it.author ? ' · ' + escapeHtml(it.author) : ''}</span>
-          <span>${it.model ? escapeHtml(it.model) : ''}</span>
-        </div>
-        ${it.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
-      </div>
-    </div>`,
-    )
-    .join('');
-  grid.querySelectorAll<HTMLElement>('.card').forEach((el) => {
-    el.onclick = () => openDetail(Number(el.dataset.id));
-  });
+
+  const count = document.getElementById('count');
+  if (count) count.textContent = `${total} 条`;
 
   const more = document.getElementById('more')!;
   if (offset + PAGE < total) {
-    more.innerHTML = `<div style="text-align:center;padding:10px 0 40px"><button class="btn" id="moreBtn">加载更多（${items.length} / ${total}）</button></div>`;
+    more.innerHTML = `<button class="btn" id="moreBtn">加载更多（${items.length} / ${total}）</button>`;
     document.getElementById('moreBtn')!.onclick = () => load(false);
   } else {
     more.innerHTML = '';
   }
-  const count = document.getElementById('count');
-  if (count) count.textContent = `${total} 条`;
+}
+
+function cardHtml(it: Item) {
+  const metaParts = [escapeHtml(platformName(it.platform))];
+  if (it.author) metaParts.push(escapeHtml(it.author));
+  if (it.model) metaParts.push(escapeHtml(it.model));
+  const meta = metaParts.join('<span class="sep">/</span>');
+  return `
+    <div class="card" data-id="${it.id}" role="button" tabindex="0" aria-label="查看详情">
+      <div class="thumb">${it.imageUrl ? `<img loading="lazy" src="${imageUrl(it)}" alt="" onerror="this.remove()" />` : ''}</div>
+      <div class="body">
+        <div class="prompt">${escapeHtml(it.prompt)}</div>
+        <div class="meta">${meta}</div>
+        ${it.tags.length ? `<div class="tags">${it.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>`;
 }
 
 async function load(reset: boolean) {
@@ -207,53 +244,56 @@ async function load(reset: boolean) {
 async function openDetail(id: number) {
   const it = items.find((x) => x.id === id);
   if (!it) return;
+  const metaParts = [escapeHtml(platformName(it.platform))];
+  if (it.author) metaParts.push(escapeHtml(it.author));
+  if (it.model) metaParts.push(escapeHtml(it.model));
+  const meta = metaParts.join('<span class="sep">/</span>');
+
   const mask = document.createElement('div');
   mask.className = 'mask';
   mask.innerHTML = `
-    <div class="detail">
-      <div class="pic">${it.imageUrl ? `<img src="${imageUrl(it)}" alt="" />` : '<div class="empty">没有图片</div>'}</div>
+    <div class="detail" role="dialog" aria-modal="true" aria-label="提示词详情">
+      <div class="pic">${it.imageUrl ? `<img src="${imageUrl(it)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'placeholder',textContent:'图片加载失败'}))" />` : '<div class="placeholder">没有图片</div>'}</div>
       <div class="info">
-        <div>
+        <button class="close" id="dClose" aria-label="关闭（Esc）" title="关闭（Esc）">${ICON.close}</button>
+        <div class="head">
           <h3>${it.title ? escapeHtml(it.title) : `#${it.id}`}</h3>
-          <div style="font-size:12px;color:#8a919f">
-            ${it.platform === 'jimeng' ? '即梦' : escapeHtml(it.platform)}
-            ${it.author ? ' · ' + escapeHtml(it.author) : ''}
-            ${it.model ? ' · ' + escapeHtml(it.model) : ''}
-            ${it.sourceUrl ? ` · <a href="${escapeHtml(it.sourceUrl)}" target="_blank" rel="noreferrer">原作品 ↗</a>` : ''}
-          </div>
+          <div class="sub">${meta}${it.sourceUrl ? `<span class="sep">/</span><a href="${escapeHtml(it.sourceUrl)}" target="_blank" rel="noreferrer">原作品 ↗</a>` : ''}</div>
         </div>
-        <div>
-          <label>提示词</label>
+        <div class="field">
+          <label for="dPrompt">提示词</label>
           <textarea class="prompt" id="dPrompt">${escapeHtml(it.prompt)}</textarea>
         </div>
-        ${it.negativePrompt ? `<div><label>负向提示词</label><textarea id="dNeg">${escapeHtml(it.negativePrompt)}</textarea></div>` : ''}
-        <div>
-          <label>标签（逗号分隔）</label>
+        ${it.negativePrompt ? `<div class="field"><label for="dNeg">负向提示词</label><textarea id="dNeg">${escapeHtml(it.negativePrompt)}</textarea></div>` : ''}
+        <div class="field">
+          <label for="dTags">标签（逗号分隔）</label>
           <input type="text" id="dTags" value="${escapeHtml(it.tags.join(', '))}" />
         </div>
-        <div>
-          <label>备注</label>
+        <div class="field">
+          <label for="dNote">备注</label>
           <textarea class="note" id="dNote">${escapeHtml(it.note || '')}</textarea>
         </div>
         <div class="actions">
-          <button class="btn primary" id="dCopy">复制提示词</button>
+          <button class="btn primary" id="dCopy">${ICON.copy}复制提示词</button>
           <button class="btn" id="dSave">保存修改</button>
           <button class="btn danger" id="dDelete">删除</button>
         </div>
       </div>
     </div>`;
   document.body.appendChild(mask);
+
   const close = () => {
     mask.remove();
     document.removeEventListener('keydown', onKey);
   };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') close();
+  };
   mask.addEventListener('click', (e) => {
     if (e.target === mask) close();
   });
-  function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') close();
-  }
   document.addEventListener('keydown', onKey);
+  mask.querySelector('#dClose')!.addEventListener('click', close);
 
   mask.querySelector('#dCopy')!.addEventListener('click', async () => {
     const text = (mask.querySelector('#dPrompt') as HTMLTextAreaElement).value;
