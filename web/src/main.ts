@@ -62,6 +62,7 @@ const ICON = {
   chevron: svg('<path d="M6 9l6 6 6-6"/>', 14),
   check: svg('<path d="M5 12l5 5L20 7"/>', 14),
   link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>', 16),
+  plus: svg('<path d="M12 5v14M5 12h14"/>', 16),
   // 细线枝叶 + 画框（黛绿）
   empty: `<svg width="96" height="96" viewBox="0 0 64 64" fill="none" aria-hidden="true">
     <defs><linearGradient id="pvGradE" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#2f6f5e"/><stop offset="1" stop-color="#1f3d35"/></linearGradient></defs>
@@ -76,7 +77,10 @@ const ICON = {
   </svg>`,
 };
 
-const PLATFORM_LABELS: Record<string, string> = { jimeng: '即梦' };
+const PLATFORM_LABELS: Record<string, string> = { jimeng: '即梦', manual: '手动录入' };
+const MANUAL_PLATFORM = 'manual';
+const IMAGE_MAX_BYTES = 30 * 1024 * 1024;
+const RATIO_OPTIONS = ['1:1', '4:3', '3:4', '16:9', '9:16', '3:2', '2:3', '21:9'];
 const platformName = (p: string) => PLATFORM_LABELS[p] || p;
 
 const TOKEN_KEY = 'pv_token';
@@ -234,6 +238,7 @@ function renderShell() {
           </div>
         </div>
         <span class="count" id="count"></span>
+        <button class="btn primary new-btn" id="newBtn" title="手动添加一条提示词（可带封面图）">${ICON.plus}<span class="lbl">手动添加</span></button>
       </header>
       <div class="chips" id="chips"></div>
       <div class="grid" id="grid"></div>
@@ -320,6 +325,7 @@ function bindShell() {
 
   document.getElementById('reload')!.onclick = () => load(true, true);
   document.getElementById('copyAddr')!.onclick = () => copyAddress();
+  document.getElementById('newBtn')!.onclick = () => openEditor();
 }
 
 function closeDrawer() {
@@ -436,7 +442,7 @@ function renderItems() {
       : `<div class="empty glass">
           ${ICON.empty}
           <div class="title">还没有内容</div>
-          <div class="desc">三步开始收集：</div>
+          <div class="desc">三步开始收集，或点右上角「手动添加」直接录入：</div>
           <ol class="steps">
             <li>在 Edge / Chrome 安装 <b>${APP_NAME} 提示词助手</b> 扩展（加载项目的 <code>extension/</code> 目录）</li>
             <li>扩展设置里填服务器地址和访问令牌，点「保存并测试连接」</li>
@@ -688,6 +694,211 @@ async function openDetail(id: number) {
       toast((e as Error).message);
     }
   });
+}
+
+// ---------- 手动添加（封面图支持选择 / 拖拽 / 粘贴） ----------
+function openEditor() {
+  interface Pending { file: File; width: number; height: number; url: string }
+  let pending: Pending | null = null;
+
+  const mask = document.createElement('div');
+  mask.className = 'mask';
+  mask.innerHTML = `
+    <div class="detail editor glass" role="dialog" aria-modal="true" aria-label="手动添加提示词">
+      <div class="pic editor-pic">
+        <div class="dropzone" id="dz" tabindex="0" role="button" aria-label="封面图：点击选择文件，或拖拽、粘贴图片">
+          <input type="file" id="dzFile" accept="image/*" hidden />
+          <div class="dz-empty" id="dzEmpty">
+            ${ICON.image}
+            <div>点击选择图片，或拖拽到这里</div>
+            <div>也可以截图后直接 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴</div>
+            <div class="hint">作为这条提示词的封面图，可不填</div>
+          </div>
+          <img id="dzPreview" alt="" hidden />
+          <button class="qb dz-remove" id="dzRemove" aria-label="移除图片" title="移除图片" hidden>${ICON.close}</button>
+        </div>
+      </div>
+      <div class="info">
+        <button class="icon-btn ghost close" id="eClose" aria-label="关闭（Esc）" title="关闭（Esc）">${ICON.close}</button>
+        <div class="head">
+          <h3>手动添加提示词</h3>
+          <div class="sub">来源标记为「手动录入」，保存后可继续编辑</div>
+        </div>
+        <div class="field">
+          <label for="eTitle">标题（可选）</label>
+          <input type="text" id="eTitle" placeholder="给这条提示词起个名字" />
+        </div>
+        <div class="field">
+          <div class="label-row"><label for="ePrompt">提示词</label><span class="count-hint" id="ePromptCount"></span></div>
+          <textarea class="prompt" id="ePrompt" placeholder="粘贴或输入提示词…"></textarea>
+        </div>
+        <div class="field">
+          <label for="eNeg">负向提示词（可选）</label>
+          <textarea class="note" id="eNeg"></textarea>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="eModel">模型（可选）</label>
+            <input type="text" id="eModel" list="modelList" placeholder="如 图片 3.0" />
+            <datalist id="modelList">${meta.models.map((m) => `<option value="${escapeHtml(m.name)}"></option>`).join('')}</datalist>
+          </div>
+          <div class="field">
+            <label for="eRatio">画面比例（可选）</label>
+            <input type="text" id="eRatio" list="ratioList" placeholder="如 3:4" />
+            <datalist id="ratioList">${RATIO_OPTIONS.map((r) => `<option value="${r}"></option>`).join('')}</datalist>
+          </div>
+        </div>
+        <div class="field">
+          <label for="eTags">标签（逗号分隔，可从已有标签里选）</label>
+          <input type="text" id="eTags" list="editorTagList" />
+          <datalist id="editorTagList">${meta.tags.map((t) => `<option value="${escapeHtml(t.name)}"></option>`).join('')}</datalist>
+        </div>
+        <div class="field">
+          <label for="eNote">备注（可选）</label>
+          <textarea class="note" id="eNote"></textarea>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="eSave">${ICON.check}保存</button>
+          <button class="btn" id="eCancel">取消</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+
+  const dz = mask.querySelector('#dz') as HTMLElement;
+  const fileInput = mask.querySelector('#dzFile') as HTMLInputElement;
+  const empty = mask.querySelector('#dzEmpty') as HTMLElement;
+  const preview = mask.querySelector('#dzPreview') as HTMLImageElement;
+  const removeBtn = mask.querySelector('#dzRemove') as HTMLButtonElement;
+  const promptTa = mask.querySelector('#ePrompt') as HTMLTextAreaElement;
+  const countEl = mask.querySelector('#ePromptCount')!;
+  const saveBtn = mask.querySelector('#eSave') as HTMLButtonElement;
+
+  const updateCount = () => { countEl.textContent = `${promptTa.value.length} 字`; };
+  promptTa.addEventListener('input', updateCount);
+  updateCount();
+
+  const clearPending = () => {
+    if (pending) URL.revokeObjectURL(pending.url);
+    pending = null;
+  };
+  const setImage = (file: File) => {
+    if (!file.type.startsWith('image/')) { toast('只支持图片文件'); return; }
+    if (file.size > IMAGE_MAX_BYTES) { toast('图片不能超过 30MB'); return; }
+    const url = URL.createObjectURL(file);
+    const probe = new Image();
+    probe.onload = () => {
+      clearPending();
+      pending = { file, width: probe.naturalWidth, height: probe.naturalHeight, url };
+      preview.src = url;
+      preview.hidden = false;
+      empty.hidden = true;
+      removeBtn.hidden = false;
+      dz.classList.add('has');
+      toast(`已添加封面图 ${probe.naturalWidth} × ${probe.naturalHeight}`);
+    };
+    probe.onerror = () => {
+      URL.revokeObjectURL(url);
+      toast('图片无法读取，请换一张');
+    };
+    probe.src = url;
+  };
+
+  dz.onclick = () => fileInput.click();
+  fileInput.onchange = () => {
+    if (fileInput.files?.[0]) setImage(fileInput.files[0]);
+    fileInput.value = '';
+  };
+  dz.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
+  removeBtn.onclick = (e) => {
+    e.stopPropagation();
+    clearPending();
+    preview.removeAttribute('src');
+    preview.hidden = true;
+    empty.hidden = false;
+    removeBtn.hidden = true;
+    dz.classList.remove('has');
+  };
+  ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('over'); }));
+  dz.addEventListener('drop', (e) => {
+    const f = (e as DragEvent).dataTransfer?.files?.[0];
+    if (f) setImage(f);
+  });
+  // 全局粘贴：剪贴板里有图片就作为封面图（文本框里粘贴文字不受影响）
+  const onPaste = (e: ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    let image: File | null = null;
+    let hasText = false;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === 'file' && it.type.startsWith('image/') && !image) image = it.getAsFile();
+      else if (it.kind === 'string' && it.type === 'text/plain') hasText = true;
+    }
+    if (!image) return;
+    const inTextField = (e.target as HTMLElement | null)?.closest?.('textarea, input');
+    if (inTextField && hasText) return;
+    e.preventDefault();
+    setImage(image);
+  };
+  document.addEventListener('paste', onPaste);
+
+  const close = () => {
+    clearPending();
+    mask.remove();
+    document.removeEventListener('paste', onPaste);
+    document.removeEventListener('keydown', onKey);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') close();
+  };
+  document.addEventListener('keydown', onKey);
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  mask.querySelector('#eClose')!.addEventListener('click', close);
+  mask.querySelector('#eCancel')!.addEventListener('click', close);
+
+  saveBtn.addEventListener('click', async () => {
+    const prompt = promptTa.value.trim();
+    if (!prompt) { toast('请填写提示词'); promptTa.focus(); return; }
+    const val = (id: string) => (mask.querySelector(id) as HTMLInputElement | HTMLTextAreaElement).value.trim();
+    const tags = val('#eTags').split(/[,，]/).map((t) => t.trim()).filter(Boolean);
+    saveBtn.disabled = true;
+    saveBtn.textContent = '保存中…';
+    try {
+      const fd = new FormData();
+      fd.append('meta', JSON.stringify({
+        platform: MANUAL_PLATFORM,
+        externalId: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        prompt,
+        negativePrompt: val('#eNeg') || null,
+        model: val('#eModel') || null,
+        aspectRatio: val('#eRatio') || null,
+        title: val('#eTitle') || null,
+        note: val('#eNote') || null,
+        tags,
+        imageWidth: pending?.width ?? null,
+        imageHeight: pending?.height ?? null,
+      }));
+      if (pending) fd.append('image', pending.file, pending.file.name || 'cover.png');
+      const hadImage = !!pending;
+      await api<{ duplicated: boolean; item: Item | null }>('/api/items', { method: 'POST', body: fd });
+      close();
+      toast(hadImage ? '已添加（含封面图）' : '已添加');
+      meta = await api<Meta>('/api/meta');
+      renderChips();
+      renderSidebarTags();
+      await load(true);
+    } catch (e) {
+      toast((e as Error).message);
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = `${ICON.check}保存`;
+    }
+  });
+
+  promptTa.focus();
 }
 
 // ---------- 启动 ----------

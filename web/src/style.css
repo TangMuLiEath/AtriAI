@@ -376,6 +376,35 @@ svg { display: block; }
 .label-row label { margin-bottom: 6px; }
 .count-hint { font: 11px/1 var(--mono); color: var(--faint); }
 
+/* ---------- 手动添加编辑器 ---------- */
+.new-btn { margin-left: 8px; height: 38px; white-space: nowrap; }
+.detail.editor { grid-template-columns: 0.9fr 1.1fr; }
+.detail.editor .pic { padding: 16px; align-items: stretch; }
+.detail.editor .pic .dropzone { flex: 1; }
+.dropzone {
+  position: relative; display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 320px; padding: 20px; cursor: pointer; color: var(--muted); font-size: 13px; line-height: 1.8;
+  border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--panel);
+  transition: border-color var(--transition), background var(--transition);
+}
+.dropzone:hover, .dropzone.over { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.dropzone .dz-empty svg { width: 28px; height: 28px; color: var(--accent); opacity: 0.85; margin-bottom: 6px; }
+.dropzone kbd { font: 11px var(--mono); padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); color: var(--muted); }
+.dropzone .hint { font-size: 12px; color: var(--faint); }
+.dropzone img { display: block; max-width: 100%; max-height: 62vh; border-radius: calc(var(--radius) - 2px); }
+.dropzone.has { border-style: solid; border-color: var(--line); background: var(--input-bg); padding: 10px; }
+.dz-remove { position: absolute; top: 12px; right: 12px; z-index: 2; }
+.dz-remove:hover { color: var(--danger); border-color: var(--danger-line); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.detail.editor .head h3 { padding-right: 0; }
+@media (max-width: 860px) { .detail.editor { grid-template-columns: 1fr; } .dropzone { min-height: 200px; } }
+@media (max-width: 640px) {
+  .row2 { grid-template-columns: 1fr; }
+  .new-btn { padding: 0 10px; }
+  .new-btn .lbl { display: none; }
+}
+
 /* ---------- 令牌门 ---------- */
 .gate-wrap {
   display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px;
