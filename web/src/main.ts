@@ -40,7 +40,7 @@ const svg = (inner: string, size = 16) =>
 const ICON = {
   // 字母 A + 星芒
   logo: `<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-    <defs><linearGradient id="pvGrad" x1="0" y1="0" x2="32" y2="32"><stop offset="0" stop-color="#8b5cf6"/><stop offset="0.55" stop-color="#22d3ee"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs>
+    <defs><linearGradient id="pvGrad" x1="0" y1="0" x2="32" y2="32"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
     <path d="M8 26L16 5l8 21" stroke="url(#pvGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M11 18h10" stroke="url(#pvGrad)" stroke-width="2" stroke-linecap="round"/>
     <path d="M25 6v5M22.5 8.5h5" stroke="url(#pvGrad)" stroke-width="1.4" stroke-linecap="round"/>
@@ -59,11 +59,11 @@ const ICON = {
   menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>', 16),
   chevronLeft: svg('<path d="M15 6l-6 6 6 6"/>', 16),
   empty: `<svg width="88" height="88" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-    <defs><linearGradient id="pvGradE" x1="0" y1="0" x2="48" y2="48"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+    <defs><linearGradient id="pvGradE" x1="0" y1="0" x2="48" y2="48"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
     <rect x="6" y="8" width="36" height="30" rx="4" stroke="url(#pvGradE)" stroke-width="1.6"/>
     <path d="M6 30l9-9 7 7 5-5 15 15" stroke="url(#pvGradE)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M13 14h.01" stroke="url(#pvGradE)" stroke-width="2" stroke-linecap="round"/>
-    <path d="M40 4v8M36 8h8" stroke="#f472b6" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M40 4v8M36 8h8" stroke="#8b5cf6" stroke-width="1.5" stroke-linecap="round"/>
   </svg>`,
 };
 
@@ -186,7 +186,7 @@ function navActive(): 'all' | 'image' | 'video' | 'fav' {
 function renderShell() {
   app.className = 'layout' + (sidebarCollapsed ? ' collapsed' : '');
   app.innerHTML = `
-    <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="grid-overlay"></span></div>
+    <div class="bg" aria-hidden="true"></div>
 
     <aside class="sidebar glass" id="sidebar" aria-label="导航">
       <div class="side-top">
