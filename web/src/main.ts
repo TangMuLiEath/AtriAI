@@ -390,6 +390,12 @@ function renderChips() {
   };
 }
 
+/** 卡片标题：有标题用标题，否则取提示词第一行 */
+function itemTitle(it: Item) {
+  if (it.title) return it.title;
+  return (it.prompt.split(/\r?\n/)[0] || '').replace(/^\s*(提示词|prompt)\s*[:：]\s*/i, '').trim() || `#${it.id}`;
+}
+
 // ---------- 卡片 ----------
 function cardHtml(it: Item, index: number) {
   const metaParts = [escapeHtml(platformName(it.platform))];
@@ -397,8 +403,7 @@ function cardHtml(it: Item, index: number) {
   if (it.model) metaParts.push(escapeHtml(it.model));
   if (it.aspectRatio) metaParts.push(escapeHtml(it.aspectRatio));
   const meta = metaParts.join('<span class="sep">/</span>');
-  const ratio = it.imageWidth && it.imageHeight ? `aspect-ratio:${(it.imageWidth / it.imageHeight).toFixed(4)}` : '';
-  const thumb = it.imageUrl ? `<img loading="lazy" src="${mediaUrl(it, 'image')}" alt="" style="${ratio}" onerror="this.remove()" />` : `<div class="thumb-blank" style="${ratio}"></div>`;
+  const thumb = it.imageUrl ? `<img loading="lazy" src="${mediaUrl(it, 'image')}" alt="" onerror="this.remove()" />` : `<div class="thumb-blank"></div>`;
   const video = it.mediaType === 'video'
     ? `<span class="badge">${ICON.play}${formatDuration(it.duration)}</span>${it.videoUrl ? `<video preload="none" muted playsinline loop src="${mediaUrl(it, 'video')}" poster="${mediaUrl(it, 'image')}"></video>` : ''}`
     : '';
@@ -411,7 +416,7 @@ function cardHtml(it: Item, index: number) {
         </div>
       </div>
       <div class="body">
-        <div class="prompt">${escapeHtml(it.prompt)}</div>
+        <div class="title" title="${escapeHtml(itemTitle(it))}">${escapeHtml(itemTitle(it))}</div>
         <div class="meta">${meta}</div>
         ${it.tags.length ? `<div class="tags">${it.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
       </div>
@@ -421,7 +426,7 @@ function cardHtml(it: Item, index: number) {
 function skeletonHtml() {
   let out = '';
   for (let i = 0; i < 8; i++) {
-    out += `<div class="card skeleton" style="--i:${i}"><div class="thumb" style="aspect-ratio:${[0.75, 1, 1.33, 0.8][i % 4]}"></div><div class="body"><div class="sk-line w90"></div><div class="sk-line w60"></div><div class="sk-line w40"></div></div></div>`;
+    out += `<div class="card skeleton" style="--i:${i}"><div class="thumb"></div><div class="body"><div class="sk-line w90"></div><div class="sk-line w60"></div><div class="sk-line w40"></div></div></div>`;
   }
   return out;
 }
@@ -601,7 +606,7 @@ async function openDetail(id: number) {
       <div class="info">
         <button class="icon-btn ghost close" id="dClose" aria-label="关闭（Esc）" title="关闭（Esc）">${ICON.close}</button>
         <div class="head">
-          <h3>${it.title ? escapeHtml(it.title) : `#${it.id}`}</h3>
+          <h3 title="${escapeHtml(itemTitle(it))}">${escapeHtml(itemTitle(it))}</h3>
           <div class="sub">${metaHtml}${it.sourceUrl ? `<span class="sep">/</span><a href="${escapeHtml(it.sourceUrl)}" target="_blank" rel="noreferrer">原作品 ↗</a>` : ''}</div>
         </div>
         <div class="field">
@@ -710,8 +715,8 @@ function openEditor() {
           <input type="file" id="dzFile" accept="image/*" hidden />
           <div class="dz-empty" id="dzEmpty">
             ${ICON.image}
-            <div>点击选择图片，或拖拽到这里</div>
-            <div>也可以截图后直接 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴</div>
+            <div>点击选择或拖拽图片到此处</div>
+            <div>截图后可直接 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴</div>
             <div class="hint">作为这条提示词的封面图，可不填</div>
           </div>
           <img id="dzPreview" alt="" hidden />
@@ -722,11 +727,7 @@ function openEditor() {
         <button class="icon-btn ghost close" id="eClose" aria-label="关闭（Esc）" title="关闭（Esc）">${ICON.close}</button>
         <div class="head">
           <h3>手动添加提示词</h3>
-          <div class="sub">来源标记为「手动录入」，保存后可继续编辑</div>
-        </div>
-        <div class="field">
-          <label for="eTitle">标题（可选）</label>
-          <input type="text" id="eTitle" placeholder="给这条提示词起个名字" />
+          <div class="sub">来源标记为「手动录入」；卡片标题默认取提示词第一行</div>
         </div>
         <div class="field">
           <div class="label-row"><label for="ePrompt">提示词</label><span class="count-hint" id="ePromptCount"></span></div>
@@ -876,7 +877,6 @@ function openEditor() {
         negativePrompt: val('#eNeg') || null,
         model: val('#eModel') || null,
         aspectRatio: val('#eRatio') || null,
-        title: val('#eTitle') || null,
         note: val('#eNote') || null,
         tags,
         imageWidth: pending?.width ?? null,
