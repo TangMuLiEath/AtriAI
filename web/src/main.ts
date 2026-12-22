@@ -31,6 +31,7 @@ interface Meta {
 }
 
 type Sort = 'newest' | 'oldest' | 'favorite';
+const SORT_LABELS: Record<Sort, string> = { newest: '最新保存', oldest: '最早保存', favorite: '收藏优先' };
 const APP_NAME = 'AtriAI';
 const APP_VERSION = 'v0.3';
 
@@ -40,7 +41,7 @@ const svg = (inner: string, size = 16) =>
 const ICON = {
   // 字母 A + 星芒
   logo: `<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-    <defs><linearGradient id="pvGrad" x1="0" y1="0" x2="32" y2="32"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
+    <defs><linearGradient id="pvGrad" x1="0" y1="0" x2="32" y2="32"><stop offset="0" stop-color="#2f6f5e"/><stop offset="1" stop-color="#1f3d35"/></linearGradient></defs>
     <path d="M8 26L16 5l8 21" stroke="url(#pvGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M11 18h10" stroke="url(#pvGrad)" stroke-width="2" stroke-linecap="round"/>
     <path d="M25 6v5M22.5 8.5h5" stroke="url(#pvGrad)" stroke-width="1.4" stroke-linecap="round"/>
@@ -58,12 +59,19 @@ const ICON = {
   tag: svg('<path d="M20 13l-7 7-9-9V4h7l9 9z"/><path d="M7.5 7.5h.01"/>', 14),
   menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>', 16),
   chevronLeft: svg('<path d="M15 6l-6 6 6 6"/>', 16),
-  empty: `<svg width="88" height="88" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-    <defs><linearGradient id="pvGradE" x1="0" y1="0" x2="48" y2="48"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
-    <rect x="6" y="8" width="36" height="30" rx="4" stroke="url(#pvGradE)" stroke-width="1.6"/>
-    <path d="M6 30l9-9 7 7 5-5 15 15" stroke="url(#pvGradE)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M13 14h.01" stroke="url(#pvGradE)" stroke-width="2" stroke-linecap="round"/>
-    <path d="M40 4v8M36 8h8" stroke="#8b5cf6" stroke-width="1.5" stroke-linecap="round"/>
+  chevron: svg('<path d="M6 9l6 6 6-6"/>', 14),
+  check: svg('<path d="M5 12l5 5L20 7"/>', 14),
+  // 细线枝叶 + 画框（黛绿）
+  empty: `<svg width="96" height="96" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <defs><linearGradient id="pvGradE" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#2f6f5e"/><stop offset="1" stop-color="#1f3d35"/></linearGradient></defs>
+    <rect x="8" y="12" width="48" height="40" rx="3" stroke="url(#pvGradE)" stroke-width="1.4"/>
+    <path d="M8 44c8-8 13-14 18-20" stroke="url(#pvGradE)" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M26 24c-6-1-9-5-9-10 6 1 9 5 9 10z" stroke="url(#pvGradE)" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M18 32c-6 0-10-4-10-9 6 0 10 4 10 9z" stroke="url(#pvGradE)" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M26 24c1-6 5-9 10-9-1 6-5 9-10 9z" stroke="url(#pvGradE)" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="34" cy="30" r="1.8" stroke="#b08d57" stroke-width="1.2"/>
+    <path d="M26 24c4 2 8 4 12 6" stroke="#b08d57" stroke-width="1" stroke-linecap="round" stroke-opacity="0.8"/>
+    <path d="M46 8v6M43 11h6" stroke="#b08d57" stroke-width="1.2" stroke-linecap="round"/>
   </svg>`,
 };
 
@@ -217,11 +225,12 @@ function renderShell() {
       <header class="toolbar glass">
         <button class="icon-btn ghost drawer-btn" id="drawerBtn" aria-label="打开菜单">${ICON.menu}</button>
         <div class="search"><span class="search-icon">${ICON.search}</span><input id="q" type="search" placeholder="搜索提示词 / 标题 / 备注 / 作者 / 标签…" value="${escapeHtml(filters.q)}" aria-label="搜索" /></div>
-        <select id="sort" class="select" aria-label="排序">
-          <option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>最新保存</option>
-          <option value="oldest" ${filters.sort === 'oldest' ? 'selected' : ''}>最早保存</option>
-          <option value="favorite" ${filters.sort === 'favorite' ? 'selected' : ''}>收藏优先</option>
-        </select>
+        <div class="dropdown" id="sort">
+          <button class="dropdown-btn" id="sortBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="排序方式"><span id="sortLabel">${SORT_LABELS[filters.sort]}</span>${ICON.chevron}</button>
+          <div class="dropdown-menu" id="sortMenu" role="listbox" aria-label="排序方式" hidden>
+            ${(Object.keys(SORT_LABELS) as Sort[]).map((k) => `<button class="dropdown-option" role="option" data-sort="${k}" aria-selected="${filters.sort === k}">${SORT_LABELS[k]}${filters.sort === k ? ICON.check : ''}</button>`).join('')}
+          </div>
+        </div>
         <span class="count" id="count"></span>
       </header>
       <div class="chips" id="chips"></div>
@@ -245,11 +254,42 @@ function bindShell() {
     }, 250);
   });
 
-  document.getElementById('sort')!.onchange = async (e) => {
-    filters.sort = (e.target as HTMLSelectElement).value as Sort;
-    localStorage.setItem('pv_sort', filters.sort);
-    await load(true);
+  const sortWrap = document.getElementById('sort')!;
+  const sortBtn = document.getElementById('sortBtn') as HTMLButtonElement;
+  const sortMenu = document.getElementById('sortMenu') as HTMLElement;
+  const setSortOpen = (open: boolean) => {
+    sortWrap.classList.toggle('open', open);
+    sortMenu.hidden = !open;
+    sortBtn.setAttribute('aria-expanded', String(open));
   };
+  sortBtn.onclick = (e) => {
+    e.stopPropagation();
+    setSortOpen(sortMenu.hidden);
+  };
+  sortMenu.querySelectorAll<HTMLButtonElement>('.dropdown-option').forEach((opt) => {
+    opt.onclick = async (e) => {
+      e.stopPropagation();
+      filters.sort = opt.dataset.sort as Sort;
+      localStorage.setItem('pv_sort', filters.sort);
+      (document.getElementById('sortLabel') as HTMLElement).textContent = SORT_LABELS[filters.sort];
+      sortMenu.querySelectorAll<HTMLElement>('.dropdown-option').forEach((o) => {
+        const on = o.dataset.sort === filters.sort;
+        o.setAttribute('aria-selected', String(on));
+        o.innerHTML = SORT_LABELS[o.dataset.sort as Sort] + (on ? ICON.check : '');
+      });
+      setSortOpen(false);
+      await load(true);
+    };
+  });
+  document.addEventListener('click', (e) => {
+    if (!sortWrap.contains(e.target as Node)) setSortOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !sortMenu.hidden) {
+      setSortOpen(false);
+      sortBtn.focus();
+    }
+  });
 
   document.querySelectorAll<HTMLButtonElement>('#nav .nav-item[data-nav]').forEach((b) => {
     b.onclick = async () => {
@@ -399,7 +439,7 @@ function renderItems() {
             <li>扩展设置里填服务器地址和访问令牌，点「保存并测试连接」</li>
             <li>打开即梦的灵感页，鼠标移到图片或视频上，点左下角「保存提示词」</li>
           </ol>
-          <button class="btn" id="copyAddr">${ICON.copy}复制服务器地址</button>
+          <button class="btn accent" id="copyAddr">${ICON.copy}复制服务器地址</button>
         </div>`;
     const copyAddr = document.getElementById('copyAddr');
     if (copyAddr) copyAddr.onclick = copyAddress;
