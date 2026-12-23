@@ -63,6 +63,7 @@ const ICON = {
   check: svg('<path d="M5 12l5 5L20 7"/>', 14),
   link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>', 16),
   plus: svg('<path d="M12 5v14M5 12h14"/>', 16),
+  shuffle: svg('<path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>', 16),
   // 细线枝叶 + 画框（黛绿）
   empty: `<svg width="96" height="96" viewBox="0 0 64 64" fill="none" aria-hidden="true">
     <defs><linearGradient id="pvGradE" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#2f6f5e"/><stop offset="1" stop-color="#1f3d35"/></linearGradient></defs>
@@ -219,6 +220,7 @@ function renderShell() {
         <a class="nav-item" href="${withToken('/api/export?format=csv')}" download title="导出 CSV"><span class="nav-icon">${svg('<path d="M3 6h18v12H3z"/><path d="M3 10h18M9 6v12"/>', 16)}</span><span class="nav-label">CSV</span></a>
         <a class="nav-item" href="${withToken('/api/export?format=md')}" download title="导出 Markdown"><span class="nav-icon">${svg('<path d="M4 5h16v14H4z"/><path d="M7 9v6M10 9l2 6 2-6M17 9v6"/>', 16)}</span><span class="nav-label">Markdown</span></a>
         <button class="nav-item" id="reload" title="刷新"><span class="nav-icon">${ICON.refresh}</span><span class="nav-label">刷新</span></button>
+        <button class="nav-item" id="randomBtn" title="按当前筛选条件随机抽一条"><span class="nav-icon">${ICON.shuffle}</span><span class="nav-label">随机抽一条</span></button>
         <button class="nav-item" id="copyAddr" title="复制服务器地址（填到扩展设置里）"><span class="nav-icon">${ICON.link}</span><span class="nav-label">复制服务器地址</span></button>
       </div>
       <div class="side-foot">
@@ -324,6 +326,7 @@ function bindShell() {
   });
 
   document.getElementById('reload')!.onclick = () => load(true, true);
+  document.getElementById('randomBtn')!.onclick = () => randomPick();
   document.getElementById('copyAddr')!.onclick = () => copyAddress();
   document.getElementById('newBtn')!.onclick = () => openEditor();
 }
@@ -562,6 +565,32 @@ function setConnection(ok: boolean) {
   }
 }
 
+function queryParams(limit: number, offset: number) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset), sort: filters.sort });
+  if (filters.platforms.size) params.set('platforms', [...filters.platforms].join(','));
+  if (filters.models.size) params.set('models', [...filters.models].join(','));
+  if (filters.tags.size) params.set('tags', [...filters.tags].join(','));
+  if (filters.favorite) params.set('favorite', '1');
+  if (filters.media) params.set('media', filters.media);
+  if (filters.q) params.set('q', filters.q);
+  return params;
+}
+
+/** 随机抽一条：按当前筛选条件，在 [0, total) 随机取偏移量取 1 条 */
+async function randomPick() {
+  if (!total) { toast('当前筛选下没有内容'); return; }
+  try {
+    const k = Math.floor(Math.random() * total);
+    const data = await api<{ total: number; items: Item[] }>(`/api/items?${queryParams(1, k)}`);
+    const picked = data.items[0];
+    if (!picked) { toast('没有抽到内容'); return; }
+    if (!items.some((x) => x.id === picked.id)) items.push(picked);
+    openDetail(picked.id);
+  } catch (e) {
+    toast((e as Error).message);
+  }
+}
+
 async function load(reset: boolean, reloadMeta = false) {
   if (reset) {
     offset = 0;
@@ -570,14 +599,7 @@ async function load(reset: boolean, reloadMeta = false) {
     renderItems();
   }
   try {
-    const params = new URLSearchParams({ limit: String(PAGE), offset: String(offset), sort: filters.sort });
-    if (filters.platforms.size) params.set('platforms', [...filters.platforms].join(','));
-    if (filters.models.size) params.set('models', [...filters.models].join(','));
-    if (filters.tags.size) params.set('tags', [...filters.tags].join(','));
-    if (filters.favorite) params.set('favorite', '1');
-    if (filters.media) params.set('media', filters.media);
-    if (filters.q) params.set('q', filters.q);
-    const data = await api<{ total: number; items: Item[] }>(`/api/items?${params}`);
+    const data = await api<{ total: number; items: Item[] }>(`/api/items?${queryParams(PAGE, offset)}`);
     items = reset ? data.items : items.concat(data.items);
     total = data.total;
     offset = items.length;
@@ -627,8 +649,19 @@ async function openDetail(id: number) {
           <div class="sub">${metaHtml}${it.sourceUrl ? `<span class="sep">/</span><a href="${escapeHtml(it.sourceUrl)}" target="_blank" rel="noreferrer">原作品 ↗</a>` : ''}</div>
         </div>
         <div class="field">
-          <div class="label-row"><label>提示词</label><span class="count-hint" id="dPromptCount"></span></div>
+          <div class="label-row"><label>提示词</label><span class="count-hint"><span id="dPromptCount"></span><button class="link-btn" id="dEditBtn" title="编辑提示词">编辑</button></span></div>
           <div class="prompt-text" id="dPromptText">${escapeHtml(it.prompt)}</div>
+          <div id="dEditBox" hidden>
+            <textarea class="prompt" id="dPromptEdit">${escapeHtml(it.prompt)}"></textarea>
+            <div class="tp-actions"><button class="btn" id="dWrapVar" title="选中一段文字后点它，变成 {{变量}}">设为变量</button><button class="btn primary" id="dEditSave">保存提示词</button><button class="btn" id="dEditCancel">取消</button></div>
+          </div>
+        </div>
+        <div class="field" id="tpField">
+          <div class="label-row"><label>变量模板</label><span class="count-hint" id="tpHint"></span></div>
+          <div class="field-hint" id="tpTip">把要替换的词写成 <code>{{名称}}</code>（可带默认值 <code>{{名称=默认值}}</code>），填好下面的值即可生成新提示词</div>
+          <div id="tpVars"></div>
+          <div class="prompt-text tp-result" id="tpResult" hidden></div>
+          <div class="tp-actions" id="tpActions" hidden><button class="btn" id="tpCopy">${ICON.copy}复制结果</button><button class="btn primary" id="tpSave">另存为新条目</button><button class="btn" id="tpReset">清空变量值</button></div>
         </div>
         ${it.negativePrompt ? `<div class="field"><label for="dNeg">负向提示词</label><textarea id="dNeg">${escapeHtml(it.negativePrompt)}</textarea></div>` : ''}
         <div class="field">
@@ -653,6 +686,111 @@ async function openDetail(id: number) {
 
   const countEl = mask.querySelector('#dPromptCount')!;
   countEl.textContent = `${it.prompt.length} 字`;
+
+  // ---- 编辑提示词 / 设为变量 ----
+  const editBox = mask.querySelector('#dEditBox') as HTMLElement;
+  const editText = mask.querySelector('#dPromptEdit') as HTMLTextAreaElement;
+  mask.querySelector('#dEditBtn')!.addEventListener('click', () => {
+    editText.value = it.prompt;
+    editBox.hidden = false;
+    editText.focus();
+  });
+  mask.querySelector('#dEditCancel')!.addEventListener('click', () => { editBox.hidden = true; });
+  mask.querySelector('#dWrapVar')!.addEventListener('click', () => {
+    const s = editText.selectionStart, e = editText.selectionEnd;
+    if (s === e) { toast('先选中要变成变量的文字'); return; }
+    editText.setRangeText(`{{${editText.value.slice(s, e).trim()}}}`, s, e, 'select');
+  });
+  mask.querySelector('#dEditSave')!.addEventListener('click', async () => {
+    const prompt = editText.value.trim();
+    if (!prompt) { toast('提示词不能为空'); return; }
+    try {
+      const updated = await api<Item>(`/api/items/${it.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
+      const idx = items.findIndex((x) => x.id === it.id);
+      if (idx >= 0) items[idx] = updated;
+      renderItems();
+      close();
+      openDetail(it.id);
+      toast('提示词已更新');
+    } catch (e) { toast((e as Error).message); }
+  });
+
+  // ---- 变量模板：{{名称}} / {{名称=默认值}} ----
+  const varBox = mask.querySelector('#tpVars') as HTMLElement;
+  const resultEl = mask.querySelector('#tpResult') as HTMLElement;
+  const actionsEl = mask.querySelector('#tpActions') as HTMLElement;
+  const varKey = (name: string) => `pv_var_${name}`;
+  const templateSource = it.prompt;
+  const varsOf = (prompt: string) => {
+    const map = new Map<string, string>();
+    for (const m of prompt.matchAll(/\{\{([^{}=]+?)(?:=([^{}]*?))?\}\}/g)) {
+      const name = m[1].trim();
+      if (name && !map.has(name)) map.set(name, (m[2] ?? '').trim());
+    }
+    return map;
+  };
+  const renderTemplate = () => {
+    const source = it.prompt;
+    const vars = varsOf(source);
+    const has = vars.size > 0;
+    (mask.querySelector('#tpTip') as HTMLElement).hidden = has;
+    (mask.querySelector('#tpHint') as HTMLElement).textContent = has ? `${vars.size} 个变量` : '';
+    actionsEl.hidden = resultEl.hidden = !has;
+    if (!has) { varBox.innerHTML = ''; return; }
+    varBox.innerHTML = [...vars].map(([name, def]) => {
+      const saved = localStorage.getItem(varKey(name));
+      const val = saved ?? def;
+      return `<div class="var-row"><span class="var-name" title="${escapeHtml(name)}">${escapeHtml(name)}${def ? `<em>=${escapeHtml(def)}</em>` : ''}</span><input type="text" data-var="${escapeHtml(name)}" value="${escapeHtml(val)}" placeholder="${def ? '' : '填写替换值'}" /></div>`;
+    }).join('');
+    varBox.querySelectorAll<HTMLInputElement>('[data-var]').forEach((inp) => {
+      inp.addEventListener('input', () => { localStorage.setItem(varKey(inp.dataset.var!), inp.value); updateResult(); });
+    });
+    updateResult();
+    function updateResult() {
+      let text = source;
+      varBox.querySelectorAll<HTMLInputElement>('[data-var]').forEach((inp) => { text = text.split(`{{${inp.dataset.var}}}`).join(inp.value).split(`{{${inp.dataset.var}=${vars.get(inp.dataset.var!)}}}`).join(inp.value); });
+      resultEl.textContent = text;
+    }
+  };
+  renderTemplate();
+  const templateResult = () => resultEl.hidden ? it.prompt : resultEl.textContent || '';
+  mask.querySelector('#tpCopy')!.addEventListener('click', () => copyPrompt(templateResult()));
+  mask.querySelector('#tpReset')!.addEventListener('click', () => {
+    for (const name of varsOf(templateSource).keys()) localStorage.removeItem(varKey(name));
+    renderTemplate();
+  });
+  mask.querySelector('#tpSave')!.addEventListener('click', async () => {
+    const prompt = templateResult().trim();
+    if (!prompt) { toast('请先填写变量值'); return; }
+    if (/\{\{[^{}]+\}\}/.test(prompt)) { toast('还有变量没有填写'); return; }
+    const btn = mask.querySelector('#tpSave') as HTMLButtonElement;
+    btn.disabled = true;
+    try {
+      const fd = new FormData();
+      fd.append('meta', JSON.stringify({
+        platform: it.platform, externalId: `template-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        prompt, negativePrompt: it.negativePrompt, model: it.model, aspectRatio: it.aspectRatio,
+        title: it.title, note: it.note, tags: it.tags, sourceUrl: it.sourceUrl,
+        imageWidth: it.imageWidth, imageHeight: it.imageHeight,
+      }));
+      if (it.imageUrl) {
+        try {
+          const blob = await (await fetch(mediaUrl(it, 'image'))).blob();
+          if (blob.type.startsWith('image/')) fd.append('image', blob, 'cover');
+        } catch { /* 封面复制失败时仍然保存文字 */ }
+      }
+      await api('/api/items', { method: 'POST', body: fd });
+      toast('已另存为新条目');
+      meta = await api<Meta>('/api/meta');
+      renderChips();
+      renderSidebarTags();
+      await load(true);
+      close();
+    } catch (e) {
+      toast((e as Error).message);
+      btn.disabled = false;
+    }
+  });
 
   const close = () => {
     mask.querySelector('video')?.pause();
@@ -745,6 +883,7 @@ function openEditor() {
         <div class="field">
           <div class="label-row"><label for="ePrompt">提示词</label><span class="count-hint" id="ePromptCount"></span></div>
           <textarea class="prompt" id="ePrompt" placeholder="粘贴或输入提示词…"></textarea>
+          <div class="field-hint">写成 <code>{{名称}}</code> 或 <code>{{名称=默认值}}</code> 的词会作为变量，详情里可一键替换生成新提示词</div>
         </div>
         <div class="field">
           <label for="eNeg">负向提示词（可选）</label>

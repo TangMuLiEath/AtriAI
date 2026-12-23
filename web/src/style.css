@@ -376,6 +376,17 @@ svg { display: block; }
   margin: auto -24px -24px; padding: 14px 24px 18px; background: var(--panel); border-top: 1px solid var(--divider);
 }
 .prompt-text { font-size: 14px; line-height: 1.9; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.link-btn { margin-left: 10px; padding: 0; border: 0; background: none; font: 11px var(--mono); color: var(--accent); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.field-hint { margin-top: 6px; font-size: 11.5px; line-height: 1.6; color: var(--faint); }
+.field-hint code { padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font: 11px var(--mono); }
+#dEditBox { margin-top: 10px; }
+.tp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.var-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.var-row input { flex: 1; min-width: 0; }
+.var-name { flex: none; max-width: 40%; padding: 4px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.var-name em { font-style: normal; color: var(--faint); }
+.tp-result { margin-top: 10px; padding: 12px 14px; border-left: 2px solid var(--accent-line); background: var(--accent-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .label-row { display: flex; justify-content: space-between; align-items: baseline; }
 .label-row label { margin-bottom: 6px; }
 .count-hint { font: 11px/1 var(--mono); color: var(--faint); }
