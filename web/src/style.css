@@ -371,7 +371,11 @@ svg { display: block; }
 .field textarea.prompt { min-height: 220px; }
 .field textarea.note { min-height: 72px; }
 .field textarea:focus, .field input:focus { outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-ring); }
-.detail .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.detail .actions {
+  position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px;
+  margin: auto -24px -24px; padding: 14px 24px 18px; background: var(--panel); border-top: 1px solid var(--divider);
+}
+.prompt-text { font-size: 14px; line-height: 1.9; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .label-row { display: flex; justify-content: space-between; align-items: baseline; }
 .label-row label { margin-bottom: 6px; }
 .count-hint { font: 11px/1 var(--mono); color: var(--faint); }

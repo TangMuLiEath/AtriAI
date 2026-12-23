@@ -496,22 +496,38 @@ function renderItems() {
   }
 }
 
-async function copyAddress() {
+/** 复制文本：优先 Clipboard API；http 站点（非安全上下文）不可用时退回 execCommand */
+async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(location.origin);
-    toast('已复制服务器地址');
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
   } catch {
-    toast(`复制失败，地址：${location.origin}`);
+    /* 继续尝试兼容方案 */
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
   }
 }
 
+async function copyAddress() {
+  toast((await copyText(location.origin)) ? '已复制服务器地址' : `复制失败，地址：${location.origin}`);
+}
+
 async function copyPrompt(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast('已复制提示词');
-  } catch {
-    toast('复制失败，请手动选择复制');
-  }
+  toast((await copyText(text)) ? '已复制提示词' : '复制失败，请手动选择复制');
 }
 
 async function toggleFavorite(it: Item, btn?: HTMLElement): Promise<Item | null> {
@@ -598,6 +614,7 @@ async function openDetail(id: number) {
     ? `<video controls playsinline src="${mediaUrl(it, 'video')}" poster="${mediaUrl(it, 'image')}"></video>`
     : it.imageUrl ? `<img src="${mediaUrl(it, 'image')}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'placeholder',textContent:'图片加载失败'}))" />` : '<div class="placeholder">没有媒体文件</div>';
 
+  const showTitle = Boolean(it.title) || it.prompt.includes('\n');
   const mask = document.createElement('div');
   mask.className = 'mask';
   mask.innerHTML = `
@@ -606,12 +623,12 @@ async function openDetail(id: number) {
       <div class="info">
         <button class="icon-btn ghost close" id="dClose" aria-label="关闭（Esc）" title="关闭（Esc）">${ICON.close}</button>
         <div class="head">
-          <h3 title="${escapeHtml(itemTitle(it))}">${escapeHtml(itemTitle(it))}</h3>
+          ${showTitle ? `<h3>${escapeHtml(itemTitle(it))}</h3>` : ''}
           <div class="sub">${metaHtml}${it.sourceUrl ? `<span class="sep">/</span><a href="${escapeHtml(it.sourceUrl)}" target="_blank" rel="noreferrer">原作品 ↗</a>` : ''}</div>
         </div>
         <div class="field">
-          <div class="label-row"><label for="dPrompt">提示词</label><span class="count-hint" id="dPromptCount"></span></div>
-          <textarea class="prompt" id="dPrompt">${escapeHtml(it.prompt)}</textarea>
+          <div class="label-row"><label>提示词</label><span class="count-hint" id="dPromptCount"></span></div>
+          <div class="prompt-text" id="dPromptText">${escapeHtml(it.prompt)}</div>
         </div>
         ${it.negativePrompt ? `<div class="field"><label for="dNeg">负向提示词</label><textarea id="dNeg">${escapeHtml(it.negativePrompt)}</textarea></div>` : ''}
         <div class="field">
@@ -634,11 +651,8 @@ async function openDetail(id: number) {
     </div>`;
   document.body.appendChild(mask);
 
-  const promptTa = mask.querySelector('#dPrompt') as HTMLTextAreaElement;
   const countEl = mask.querySelector('#dPromptCount')!;
-  const updateCount = () => { countEl.textContent = `${promptTa.value.length} 字`; };
-  promptTa.addEventListener('input', updateCount);
-  updateCount();
+  countEl.textContent = `${it.prompt.length} 字`;
 
   const close = () => {
     mask.querySelector('video')?.pause();
@@ -654,7 +668,7 @@ async function openDetail(id: number) {
   document.addEventListener('keydown', onKey);
   mask.querySelector('#dClose')!.addEventListener('click', close);
 
-  mask.querySelector('#dCopy')!.addEventListener('click', () => copyPrompt(promptTa.value));
+  mask.querySelector('#dCopy')!.addEventListener('click', () => copyPrompt(it.prompt));
   mask.querySelector('#dCopyNeg')?.addEventListener('click', () => copyPrompt((mask.querySelector('#dNeg') as HTMLTextAreaElement).value));
   mask.querySelector('#dFav')!.addEventListener('click', async () => {
     const updated = await toggleFavorite(it);
@@ -663,13 +677,12 @@ async function openDetail(id: number) {
 
   mask.querySelector('#dSave')!.addEventListener('click', async () => {
     try {
-      const prompt = promptTa.value.trim();
       const tags = (mask.querySelector('#dTags') as HTMLInputElement).value.split(/[,，]/).map((t) => t.trim()).filter(Boolean);
       const note = (mask.querySelector('#dNote') as HTMLTextAreaElement).value.trim();
       const updated = await api<Item>(`/api/items/${it.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, tags, note }),
+        body: JSON.stringify({ tags, note }),
       });
       const idx = items.findIndex((x) => x.id === it.id);
       if (idx >= 0) items[idx] = updated;
