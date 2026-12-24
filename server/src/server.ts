@@ -180,7 +180,7 @@ export function buildApp(cfg: Config, db: Db) {
   // ---------- AI 辅助：参考库里的提示词生成新提示词 ----------
   app.get('/api/assist/status', async (req, reply) => {
     if (!requireToken(req, reply, cfg.accessToken)) return reply;
-    return { enabled: Boolean(cfg.ai.apiKey), model: cfg.ai.model };
+    return { enabled: Boolean(cfg.ai.apiKey), model: cfg.ai.model, priceIn: cfg.ai.priceIn, priceOut: cfg.ai.priceOut, usage: await db.aiUsageSummary() };
   });
 
   app.post('/api/assist', async (req, reply) => {
@@ -199,7 +199,8 @@ export function buildApp(cfg: Config, db: Db) {
         previous: body.previous && typeof body.previous.prompt === 'string' ? { prompt: body.previous.prompt.slice(0, 4000), negativePrompt: body.previous.negativePrompt ? String(body.previous.negativePrompt).slice(0, 1000) : null } : null,
         history: Array.isArray(body.history) ? body.history.filter((h) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string').slice(-6).map((h) => ({ role: h.role as 'user' | 'assistant', content: h.content.slice(0, 3000) })) : undefined,
       });
-      return { ...result, librarySize: rows.length };
+      await db.recordAiUsage({ model: result.model, promptTokens: result.usage.promptTokens, completionTokens: result.usage.completionTokens, totalTokens: result.usage.totalTokens, goal });
+      return { ...result, librarySize: rows.length, usageSummary: await db.aiUsageSummary(), priceIn: cfg.ai.priceIn, priceOut: cfg.ai.priceOut };
     } catch (err) {
       return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
     }

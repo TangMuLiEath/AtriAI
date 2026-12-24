@@ -17,6 +17,7 @@ export interface AssistResult {
   negativePrompt: string | null;
   references: { id: number; title: string }[];
   model: string;
+  usage: { promptTokens: number; completionTokens: number; totalTokens: number };
 }
 
 type RowLike = Pick<PromptItemRow, 'id' | 'platform' | 'prompt' | 'negative_prompt' | 'model' | 'media_type' | 'tags' | 'favorite' | 'title'>;
@@ -98,6 +99,8 @@ export async function callAssist(cfg: Config, rows: RowLike[], input: AssistInpu
     });
     const text = await res.text();
     if (!res.ok) throw new Error(`AI 接口返回 ${res.status}：${text.slice(0, 200)}`);
+    const usageRaw = JSON.parse(text).usage || {};
+    const usage = { promptTokens: Number(usageRaw.prompt_tokens) || 0, completionTokens: Number(usageRaw.completion_tokens) || 0, totalTokens: Number(usageRaw.total_tokens) || 0 };
     let content = '';
     try { content = JSON.parse(text).choices[0].message.content as string; } catch { throw new Error('AI 返回格式异常'); }
     let parsed: { prompt?: string; negativePrompt?: string; references?: unknown };
@@ -110,7 +113,7 @@ export async function callAssist(cfg: Config, rows: RowLike[], input: AssistInpu
     if (!prompt) throw new Error('AI 没有给出提示词，请重试');
     const ids = Array.isArray(parsed.references) ? parsed.references.map(Number).filter((n) => refs.some((r) => r.id === n)) : [];
     const references = (ids.length ? ids.map((id) => refs.find((r) => r.id === id)!) : refs.slice(0, 3)).map((r) => ({ id: r.id, title: r.title || clip(r.prompt, 30) }));
-    return { prompt, negativePrompt: String(parsed.negativePrompt || '').trim() || null, references, model: cfg.ai.model };
+    return { prompt, negativePrompt: String(parsed.negativePrompt || '').trim() || null, references, model: cfg.ai.model, usage };
   } finally {
     clearTimeout(timer);
   }

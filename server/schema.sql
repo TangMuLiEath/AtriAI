@@ -29,3 +29,16 @@ CREATE TABLE IF NOT EXISTS prompt_item (
   KEY idx_media (media_type),
   KEY idx_model (model)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- AI 助手用量：每次调用记一条 token 消耗
+CREATE TABLE IF NOT EXISTS ai_usage (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  model VARCHAR(64) NOT NULL,
+  prompt_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  completion_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  total_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  goal VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

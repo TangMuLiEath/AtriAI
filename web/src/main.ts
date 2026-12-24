@@ -30,12 +30,25 @@ interface Meta {
   tags: { name: string; count: number }[];
 }
 
+interface UsageSummary { today: number; total: number; calls: number; promptTokens: number; completionTokens: number }
 interface AssistResult {
   prompt: string;
   negativePrompt: string | null;
   references: { id: number; title: string }[];
   model: string;
   librarySize: number;
+  usage: { promptTokens: number; completionTokens: number; totalTokens: number };
+  usageSummary: UsageSummary;
+  priceIn: number;
+  priceOut: number;
+}
+
+const fmtK = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1)}万` : n.toLocaleString());
+const fmtCny = (yuan: number) => (yuan < 0.01 ? `≈ ¥${yuan.toFixed(3)}` : `≈ ¥${yuan.toFixed(2)}`);
+/** 按单价（元 / 百万 token）估算费用，单价为 0 时返回空 */
+function estCost(u: { promptTokens: number; completionTokens: number }, priceIn: number, priceOut: number) {
+  if (!priceIn && !priceOut) return '';
+  return fmtCny((u.promptTokens * priceIn + u.completionTokens * priceOut) / 1_000_000);
 }
 
 type Sort = 'newest' | 'oldest' | 'favorite';
@@ -917,6 +930,7 @@ function openAssist() {
         <button class="btn primary" id="aGo">${ICON.spark}生成提示词</button>
         <span class="count-hint" id="aInfo"></span>
       </div>
+      <div class="usage" id="aUsage"></div>
       <div class="err" id="aErr"></div>
       <div id="aResult" hidden>
         <div class="label-row"><label for="aPrompt">生成结果（可编辑）</label><span class="count-hint" id="aCount"></span></div>
@@ -959,6 +973,21 @@ function openAssist() {
   renderMedia();
   mask.querySelectorAll<HTMLButtonElement>('#aMedia button').forEach((b) => { b.onclick = () => { media = b.dataset.v as 'image' | 'video'; renderMedia(); }; });
 
+  const renderUsage = (last?: { u: AssistResult['usage']; cost: string }, summary?: UsageSummary, priceIn = 0, priceOut = 0) => {
+    const el = mask.querySelector('#aUsage') as HTMLElement;
+    const parts: string[] = [];
+    if (last) parts.push(`本次 ${fmtK(last.u.totalTokens)} tokens${last.cost ? `（${last.cost}）` : ''}`);
+    if (summary && summary.calls) {
+      const cost = summary.promptTokens || summary.completionTokens ? estCost(summary, priceIn, priceOut) : '';
+      parts.push(`今日 ${fmtK(summary.today)} · 累计 ${fmtK(summary.total)} tokens / ${summary.calls} 次${cost ? `（${cost}）` : ''}`);
+    }
+    el.textContent = parts.join('　');
+    el.hidden = !parts.length;
+  };
+  api<{ enabled: boolean; model: string; priceIn: number; priceOut: number; usage: UsageSummary }>('/api/assist/status')
+    .then((st) => renderUsage(undefined, st.usage, st.priceIn, st.priceOut))
+    .catch(() => {});
+
   const close = () => {
     mask.remove();
     document.removeEventListener('keydown', onKey);
@@ -992,6 +1021,7 @@ function openAssist() {
       resultBox.hidden = false;
       (mask.querySelector('#aCount') as HTMLElement).textContent = `${res.prompt.length} 字`;
       infoEl.textContent = `参考了库里 ${res.librarySize} 条中的 ${res.references.length} 条 · ${res.model}`;
+      renderUsage({ u: res.usage, cost: estCost(res.usage, res.priceIn, res.priceOut) }, res.usageSummary, res.priceIn, res.priceOut);
       const refs = mask.querySelector('#aRefs') as HTMLElement;
       refs.innerHTML = `<span class="count-hint">参考了：</span>${res.references.map((r) => `<button type="button" class="chip ref" data-id="${r.id}" title="打开这条提示词">#${r.id} ${escapeHtml(r.title)}</button>`).join('') || '<span class="count-hint">无（库为空时按通用经验写）</span>'}`;
       refs.querySelectorAll<HTMLButtonElement>('.ref').forEach((b) => {

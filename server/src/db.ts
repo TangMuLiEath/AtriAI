@@ -224,6 +224,27 @@ export class Db {
     const [rows] = await this.pool.query<PromptItemRow[]>('SELECT * FROM prompt_item ORDER BY created_at DESC, id DESC');
     return rows;
   }
+
+  /** AI 助手用量 */
+  async recordAiUsage(u: { model: string; promptTokens: number; completionTokens: number; totalTokens: number; goal: string | null }): Promise<void> {
+    await this.pool.query(
+      'INSERT INTO ai_usage (model, prompt_tokens, completion_tokens, total_tokens, goal) VALUES (?, ?, ?, ?, ?)',
+      [u.model.slice(0, 64), u.promptTokens, u.completionTokens, u.totalTokens, u.goal ? u.goal.slice(0, 255) : null],
+    );
+  }
+
+  async aiUsageSummary(): Promise<{ today: number; total: number; calls: number; promptTokens: number; completionTokens: number }> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS calls, COALESCE(SUM(total_tokens), 0) AS total, COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens, COALESCE(SUM(completion_tokens), 0) AS completion_tokens FROM ai_usage',
+    );
+    const [today] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COALESCE(SUM(total_tokens), 0) AS today FROM ai_usage WHERE created_at >= CURDATE()',
+    );
+    return {
+      calls: Number(rows[0].calls), total: Number(rows[0].total), promptTokens: Number(rows[0].prompt_tokens), completionTokens: Number(rows[0].completion_tokens),
+      today: Number(today[0].today),
+    };
+  }
 }
 
 function pathBasename(p: string) {

@@ -9,8 +9,8 @@ export interface Config {
   webDistDir: string;
   db: { host: string; port: number; user: string; password: string; database: string };
   accessToken: string;
-  /** AI 辅助（OpenAI 兼容接口，默认 DeepSeek），未填 AI_API_KEY 时功能不可用 */
-  ai: { baseUrl: string; apiKey: string; model: string };
+  /** AI 辅助（OpenAI 兼容接口，默认 DeepSeek），未填 AI_API_KEY 时功能不可用；单价按每百万 token 人民币估算，0 表示不显示费用 */
+  ai: { baseUrl: string; apiKey: string; model: string; priceIn: number; priceOut: number };
 }
 
 function requireEnv(name: string): string {
@@ -52,6 +52,8 @@ export async function loadConfig(rootDir: string): Promise<Config> {
       baseUrl: process.env.AI_BASE_URL || 'https://api.deepseek.com',
       apiKey: process.env.AI_API_KEY || '',
       model: process.env.AI_MODEL || 'deepseek-chat',
+      priceIn: Number(process.env.AI_PRICE_IN || 0),
+      priceOut: Number(process.env.AI_PRICE_OUT || 0),
     },
   };
 }
