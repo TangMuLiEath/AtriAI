@@ -394,6 +394,8 @@ svg { display: block; }
 /* ---------- AI 助手 ---------- */
 .ai-btn { margin-left: 8px; height: 38px; white-space: nowrap; }
 .assist { position: relative; width: min(760px, 94vw); max-height: 90vh; overflow: auto; padding: 26px 28px 24px; border-radius: var(--radius-xl); display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow-lg); animation: cardIn 200ms ease; }
+.assist > * { flex: none; }
+.assist textarea.prompt { width: 100%; box-sizing: border-box; min-height: 220px; font-size: 14px; line-height: 1.8; }
 .assist .close { position: absolute; top: 14px; right: 14px; }
 .assist .head h3 { margin: 0; font-family: var(--serif); font-size: 19px; font-weight: 600; color: var(--text); }
 .assist .head .sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
