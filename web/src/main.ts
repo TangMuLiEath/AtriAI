@@ -30,6 +30,14 @@ interface Meta {
   tags: { name: string; count: number }[];
 }
 
+interface AssistResult {
+  prompt: string;
+  negativePrompt: string | null;
+  references: { id: number; title: string }[];
+  model: string;
+  librarySize: number;
+}
+
 type Sort = 'newest' | 'oldest' | 'favorite';
 const SORT_LABELS: Record<Sort, string> = { newest: '最新保存', oldest: '最早保存', favorite: '收藏优先' };
 const APP_NAME = 'AtriAI';
@@ -64,6 +72,7 @@ const ICON = {
   link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>', 16),
   plus: svg('<path d="M12 5v14M5 12h14"/>', 16),
   shuffle: svg('<path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>', 16),
+  spark: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>', 16),
   // 细线枝叶 + 画框（黛绿）
   empty: `<svg width="96" height="96" viewBox="0 0 64 64" fill="none" aria-hidden="true">
     <defs><linearGradient id="pvGradE" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#2f6f5e"/><stop offset="1" stop-color="#1f3d35"/></linearGradient></defs>
@@ -95,6 +104,7 @@ let sidebarCollapsed = localStorage.getItem(SIDEBAR_KEY) === '1';
 let drawerOpen = false;
 let loading = false;
 let connectionOk: boolean | null = null;
+let aiEnabled: boolean | null = null;
 
 const filters = {
   q: '',
@@ -240,6 +250,7 @@ function renderShell() {
           </div>
         </div>
         <span class="count" id="count"></span>
+        ${aiEnabled ? `<button class="btn accent ai-btn" id="aiBtn" title="参考库里的提示词，让 AI 帮你写一版">${ICON.spark}<span class="lbl">AI 助手</span></button>` : ''}
         <button class="btn primary new-btn" id="newBtn" title="手动添加一条提示词（可带封面图）">${ICON.plus}<span class="lbl">手动添加</span></button>
       </header>
       <div class="chips" id="chips"></div>
@@ -329,6 +340,8 @@ function bindShell() {
   document.getElementById('randomBtn')!.onclick = () => randomPick();
   document.getElementById('copyAddr')!.onclick = () => copyAddress();
   document.getElementById('newBtn')!.onclick = () => openEditor();
+  const aiBtn = document.getElementById('aiBtn');
+  if (aiBtn) aiBtn.onclick = () => openAssist();
 }
 
 function closeDrawer() {
@@ -610,6 +623,19 @@ async function load(reset: boolean, reloadMeta = false) {
       renderChips();
       renderSidebarTags();
     }
+    if (aiEnabled === null) {
+      try {
+        const st = await api<{ enabled: boolean; model: string }>('/api/assist/status');
+        aiEnabled = st.enabled;
+        if (aiEnabled) {
+          const tb = document.querySelector('.toolbar #count');
+          if (tb && !document.getElementById('aiBtn')) {
+            tb.insertAdjacentHTML('afterend', `<button class="btn accent ai-btn" id="aiBtn" title="参考库里的提示词，让 AI 帮你写一版">${ICON.spark}<span class="lbl">AI 助手</span></button>`);
+            document.getElementById('aiBtn')!.onclick = () => openAssist();
+          }
+        }
+      } catch { aiEnabled = false; }
+    }
   } catch (e) {
     if ((e as Error).message !== 'unauthorized') {
       setConnection(false);
@@ -850,6 +876,173 @@ async function openDetail(id: number) {
       toast((e as Error).message);
     }
   });
+}
+
+// ---------- AI 助手：参考库里的提示词生成新提示词 ----------
+function openAssist() {
+  let media: 'image' | 'video' = filters.media || 'image';
+  const pickedTags = new Set<string>(filters.tags);
+  let history: { role: 'user' | 'assistant'; content: string }[] = [];
+  let lastGoal = '';
+
+  const mask = document.createElement('div');
+  mask.className = 'mask';
+  mask.innerHTML = `
+    <div class="assist glass" role="dialog" aria-modal="true" aria-label="AI 助手">
+      <button class="icon-btn ghost close" id="aClose" aria-label="关闭（Esc）" title="关闭（Esc）">${ICON.close}</button>
+      <div class="head">
+        <h3>AI 助手</h3>
+        <div class="sub">参考你库里风格相近的提示词来写新版；只发送提示词文字，不发送图片</div>
+      </div>
+      <div class="field">
+        <div class="label-row"><label for="aGoal">你想做什么？</label><span class="count-hint" id="aGoalHint">描述越具体越好</span></div>
+        <textarea class="note" id="aGoal" placeholder="例如：菲比啾比在雨夜的温馨小木屋里烤火，窗外有怪物，吉卜力水彩风"></textarea>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>类型</label>
+          <div class="seg" id="aMedia"><button type="button" data-v="image">图片</button><button type="button" data-v="video">视频</button></div>
+        </div>
+        <div class="field">
+          <label for="aModel">目标模型（可选）</label>
+          <input type="text" id="aModel" list="assistModelList" placeholder="如 seedream5.5" />
+          <datalist id="assistModelList">${meta.models.map((m) => `<option value="${escapeHtml(m.name)}"></option>`).join('')}</datalist>
+        </div>
+      </div>
+      <div class="field">
+        <label>参考标签（可选，默认带入当前筛选）</label>
+        <div class="tagpick" id="aTags"></div>
+      </div>
+      <div class="tp-actions assist-go">
+        <button class="btn primary" id="aGo">${ICON.spark}生成提示词</button>
+        <span class="count-hint" id="aInfo"></span>
+      </div>
+      <div class="err" id="aErr"></div>
+      <div id="aResult" hidden>
+        <div class="label-row"><label for="aPrompt">生成结果（可编辑）</label><span class="count-hint" id="aCount"></span></div>
+        <textarea class="prompt" id="aPrompt"></textarea>
+        <div class="field"><label for="aNeg">负向提示词</label><textarea class="note" id="aNeg"></textarea></div>
+        <div class="refs" id="aRefs"></div>
+        <div class="tp-actions">
+          <button class="btn primary" id="aSave">保存到库</button>
+          <button class="btn" id="aCopy">${ICON.copy}复制</button>
+          <button class="btn" id="aAgain">换一版</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+
+  const goalTa = mask.querySelector('#aGoal') as HTMLTextAreaElement;
+  const errEl = mask.querySelector('#aErr') as HTMLElement;
+  const infoEl = mask.querySelector('#aInfo') as HTMLElement;
+  const resultBox = mask.querySelector('#aResult') as HTMLElement;
+  const promptTa = mask.querySelector('#aPrompt') as HTMLTextAreaElement;
+  const negTa = mask.querySelector('#aNeg') as HTMLTextAreaElement;
+  const goBtn = mask.querySelector('#aGo') as HTMLButtonElement;
+
+  const renderTags = () => {
+    const box = mask.querySelector('#aTags') as HTMLElement;
+    box.innerHTML = meta.tags.length
+      ? meta.tags.slice(0, 24).map((t) => `<button type="button" class="chip ${pickedTags.has(t.name) ? 'on' : ''}" data-tag="${escapeHtml(t.name)}">${escapeHtml(t.name)}</button>`).join('')
+      : '<span class="count-hint">库里还没有标签</span>';
+    box.querySelectorAll<HTMLButtonElement>('.chip[data-tag]').forEach((b) => {
+      b.onclick = () => {
+        const n = b.dataset.tag!;
+        if (pickedTags.has(n)) pickedTags.delete(n); else pickedTags.add(n);
+        renderTags();
+      };
+    });
+  };
+  renderTags();
+
+  const renderMedia = () => mask.querySelectorAll<HTMLButtonElement>('#aMedia button').forEach((b) => b.classList.toggle('on', b.dataset.v === media));
+  renderMedia();
+  mask.querySelectorAll<HTMLButtonElement>('#aMedia button').forEach((b) => { b.onclick = () => { media = b.dataset.v as 'image' | 'video'; renderMedia(); }; });
+
+  const close = () => {
+    mask.remove();
+    document.removeEventListener('keydown', onKey);
+  };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  mask.querySelector('#aClose')!.addEventListener('click', close);
+
+  const run = async (fresh: boolean) => {
+    const goal = goalTa.value.trim();
+    if (!goal && !lastGoal) { toast('先描述一下你想做什么'); goalTa.focus(); return; }
+    const usedGoal = goal || lastGoal;
+    const previous = !fresh && !resultBox.hidden ? { prompt: promptTa.value.trim(), negativePrompt: negTa.value.trim() || null } : null;
+    errEl.textContent = '';
+    goBtn.disabled = true;
+    goBtn.textContent = '正在翻你的提示词库并思考…';
+    try {
+      const res = await api<AssistResult>('/api/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          goal: usedGoal, media, tags: [...pickedTags], model: (mask.querySelector('#aModel') as HTMLInputElement).value.trim() || undefined,
+          previous, history: previous ? history : [],
+        }),
+      });
+      history = previous ? [...history, { role: 'user', content: usedGoal }, { role: 'assistant', content: res.prompt }] : [];
+      lastGoal = usedGoal;
+      promptTa.value = res.prompt;
+      negTa.value = res.negativePrompt || '';
+      resultBox.hidden = false;
+      (mask.querySelector('#aCount') as HTMLElement).textContent = `${res.prompt.length} 字`;
+      infoEl.textContent = `参考了库里 ${res.librarySize} 条中的 ${res.references.length} 条 · ${res.model}`;
+      const refs = mask.querySelector('#aRefs') as HTMLElement;
+      refs.innerHTML = `<span class="count-hint">参考了：</span>${res.references.map((r) => `<button type="button" class="chip ref" data-id="${r.id}" title="打开这条提示词">#${r.id} ${escapeHtml(r.title)}</button>`).join('') || '<span class="count-hint">无（库为空时按通用经验写）</span>'}`;
+      refs.querySelectorAll<HTMLButtonElement>('.ref').forEach((b) => {
+        b.onclick = async () => {
+          const id = Number(b.dataset.id);
+          let target = items.find((x) => x.id === id);
+          if (!target) { try { target = await api<Item>(`/api/items/${id}`); items.push(target); } catch { toast('这条记录不存在'); return; } }
+          openDetail(id);
+        };
+      });
+      goalTa.value = '';
+      goalTa.placeholder = '继续调整，例如：更偏赛璐璐、镜头再推近一点、加雨夜氛围（留空则换一版）';
+      (mask.querySelector('#aGoalHint') as HTMLElement).textContent = `上一版基于：${usedGoal.slice(0, 30)}${usedGoal.length > 30 ? '…' : ''}`;
+    } catch (e) {
+      errEl.textContent = (e as Error).message;
+    } finally {
+      goBtn.disabled = false;
+      goBtn.innerHTML = `${ICON.spark}生成提示词`;
+    }
+  };
+  goBtn.onclick = () => run(resultBox.hidden || !goalTa.value.trim());
+  mask.querySelector('#aAgain')!.addEventListener('click', () => run(true));
+  promptTa.addEventListener('input', () => { (mask.querySelector('#aCount') as HTMLElement).textContent = `${promptTa.value.length} 字`; });
+  mask.querySelector('#aCopy')!.addEventListener('click', () => copyPrompt(promptTa.value.trim()));
+  mask.querySelector('#aSave')!.addEventListener('click', async () => {
+    const prompt = promptTa.value.trim();
+    if (!prompt) { toast('提示词为空'); return; }
+    const btn = mask.querySelector('#aSave') as HTMLButtonElement;
+    btn.disabled = true;
+    try {
+      const fd = new FormData();
+      fd.append('meta', JSON.stringify({
+        platform: MANUAL_PLATFORM, externalId: `ai-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        prompt, negativePrompt: negTa.value.trim() || null,
+        model: (mask.querySelector('#aModel') as HTMLInputElement).value.trim() || null,
+        tags: [...pickedTags], note: lastGoal ? `AI 生成：${lastGoal}` : null,
+        mediaType: media,
+      }));
+      await api('/api/items', { method: 'POST', body: fd });
+      toast('已保存到库');
+      meta = await api<Meta>('/api/meta');
+      renderChips();
+      renderSidebarTags();
+      await load(true);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  goalTa.focus();
 }
 
 // ---------- 手动添加（封面图支持选择 / 拖拽 / 粘贴） ----------

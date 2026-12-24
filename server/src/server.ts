@@ -8,6 +8,7 @@ import { requireToken } from './auth.js';
 import { loadConfig, type Config } from './config.js';
 import { Db, toApiItem, type PromptItemRow, type ListOpts } from './db.js';
 import { safeMediaName, saveMedia } from './storage.js';
+import { callAssist, type AssistInput } from './assist.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VIDEO_MAX_BYTES = 300 * 1024 * 1024;
@@ -174,6 +175,34 @@ export function buildApp(cfg: Config, db: Db) {
 
     disposition(`prompt-vault-${stamp}.json`);
     return { exportedAt: new Date().toISOString(), count: items.length, items };
+  });
+
+  // ---------- AI 辅助：参考库里的提示词生成新提示词 ----------
+  app.get('/api/assist/status', async (req, reply) => {
+    if (!requireToken(req, reply, cfg.accessToken)) return reply;
+    return { enabled: Boolean(cfg.ai.apiKey), model: cfg.ai.model };
+  });
+
+  app.post('/api/assist', async (req, reply) => {
+    if (!requireToken(req, reply, cfg.accessToken)) return reply;
+    const body = (req.body || {}) as Partial<AssistInput>;
+    const goal = String(body.goal || '').trim();
+    if (!goal) return reply.code(400).send({ error: '请描述你想做什么' });
+    if (goal.length > 2000) return reply.code(400).send({ error: '描述太长了' });
+    const rows = await db.allForExport();
+    try {
+      const result = await callAssist(cfg, rows, {
+        goal,
+        media: body.media === 'video' ? 'video' : body.media === 'image' ? 'image' : undefined,
+        tags: Array.isArray(body.tags) ? body.tags.map(String).slice(0, 10) : undefined,
+        model: typeof body.model === 'string' ? body.model.slice(0, 60) : undefined,
+        previous: body.previous && typeof body.previous.prompt === 'string' ? { prompt: body.previous.prompt.slice(0, 4000), negativePrompt: body.previous.negativePrompt ? String(body.previous.negativePrompt).slice(0, 1000) : null } : null,
+        history: Array.isArray(body.history) ? body.history.filter((h) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string').slice(-6).map((h) => ({ role: h.role as 'user' | 'assistant', content: h.content.slice(0, 3000) })) : undefined,
+      });
+      return { ...result, librarySize: rows.length };
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+    }
   });
 
   app.get('/api/items/:id', async (req, reply) => {

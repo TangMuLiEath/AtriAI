@@ -9,6 +9,8 @@ export interface Config {
   webDistDir: string;
   db: { host: string; port: number; user: string; password: string; database: string };
   accessToken: string;
+  /** AI 辅助（OpenAI 兼容接口，默认 DeepSeek），未填 AI_API_KEY 时功能不可用 */
+  ai: { baseUrl: string; apiKey: string; model: string };
 }
 
 function requireEnv(name: string): string {
@@ -46,5 +48,10 @@ export async function loadConfig(rootDir: string): Promise<Config> {
       database: process.env.DB_NAME || 'prompt_vault',
     },
     accessToken: requireEnv('ACCESS_TOKEN'),
+    ai: {
+      baseUrl: process.env.AI_BASE_URL || 'https://api.deepseek.com',
+      apiKey: process.env.AI_API_KEY || '',
+      model: process.env.AI_MODEL || 'deepseek-chat',
+    },
   };
 }
