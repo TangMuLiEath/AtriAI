@@ -155,10 +155,10 @@ function pickCardImage(card) {
   return imgs[0].currentSrc || imgs[0].src;
 }
 
-/** 卡片是否是视频作品：有 <video>、有播放图标类名、或出现时长文本 */
+/** 卡片是否是视频作品：有 <video>、有视频/时长类名、或出现时长文本 */
 function detectVideo(card) {
   if (card.querySelector('video')) return true;
-  if (card.querySelector('[class*="play" i], [class*="video" i], [class*="duration" i]')) return true;
+  if (card.querySelector('[class*="video" i], [class*="duration" i], [class*="play-icon" i], [class*="play-btn" i]')) return true;
   return /\b\d{1,2}:\d{2}\b/.test(card.textContent || '');
 }
 
@@ -166,6 +166,170 @@ function idFromDetailHref(href) {
   // 同时兼容 /detail/<id> 与 /ai-tool/work-detail/<id>?query
   const m = href.match(/\/(?:work-)?detail\/([A-Za-z0-9_-]{6,})/);
   return m ? m[1] : null;
+}
+
+/** 从 CDN 图片地址里抠出资源哈希：.../tos-cn-i-xxx/<hash>~tplv-...webp → <hash> */
+function coverKeyFromUrl(url) {
+  if (!url) return null;
+  const m = String(url).match(/tos-cn-i-[^/]+\/([^~?]+)/);
+  if (m && m[1].length >= 16) return m[1];
+  return null;
+}
+
+function textOf(el, selector) {
+  const n = el.querySelector(selector);
+  const t = n ? (n.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  return t || null;
+}
+
+/**
+ * 深度优先找「子树里有 coverKey 字符串」的对象。
+ * 传了 promptKeys：要求该对象自身能提取出提示词（作品条目本身）；
+ * 不传 promptKeys：要求该对象自身带作品 ID（可能是 commonAttr 这类子对象）。
+ */
+function findObjectByCoverKey(root, coverKey, promptKeys, depthLimit = 9) {
+  if (!coverKey) return null;
+  let found = null;
+  const seen = new WeakSet();
+  function walk(node, depth) {
+    if (!node || typeof node !== 'object' || depth > depthLimit || seen.has(node)) return false;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      let any = false;
+      for (const item of node) {
+        if (walk(item, depth + 1)) any = true;
+      }
+      return any;
+    }
+    let hit = false;
+    for (const k of Object.keys(node)) {
+      const v = node[k];
+      if (typeof v === 'string' && v.length >= 16 && v.includes(coverKey)) hit = true;
+    }
+    let childHit = false;
+    for (const k of Object.keys(node)) {
+      const v = node[k];
+      if (v && typeof v === 'object' && walk(v, depth + 1)) childHit = true;
+    }
+    const any = hit || childHit;
+    if (any && !found) {
+      if (promptKeys) {
+        if (extractPromptSmart(node)) found = node;
+      } else if (objectId(node)) {
+        found = node;
+      }
+    }
+    return any;
+  }
+  walk(root, 0);
+  return found;
+}
+
+/** 深度优先找「子树里有标题匹配（允许截断）」的对象；promptKeys 为 null 时只要求带作品 ID */
+function findObjectByTitle(root, title, promptKeys, depthLimit = 9) {
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const target = norm(title);
+  if (target.length < 2) return null;
+  let found = null;
+  const seen = new WeakSet();
+  function walk(node, depth) {
+    if (!node || typeof node !== 'object' || depth > depthLimit || seen.has(node)) return false;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      let any = false;
+      for (const item of node) {
+        if (walk(item, depth + 1)) any = true;
+      }
+      return any;
+    }
+    let hit = false;
+    for (const k of ['title', 'titleName', 'postTitle']) {
+      const v = node[k];
+      if (typeof v === 'string' && v.trim().length >= 2) {
+        const t = norm(v);
+        if (t === target || t.includes(target) || target.includes(t)) hit = true;
+      }
+    }
+    let childHit = false;
+    for (const k of Object.keys(node)) {
+      const v = node[k];
+      if (v && typeof v === 'object' && walk(v, depth + 1)) childHit = true;
+    }
+    const any = hit || childHit;
+    if (any && !found) {
+      if (promptKeys) {
+        if (extractPromptSmart(node)) found = node;
+      } else if (objectId(node)) {
+        found = node;
+      }
+    }
+    return any;
+  }
+  walk(root, 0);
+  return found;
+}
+
+/** 从作品对象里取作品 ID（顶层 id / item_id…，或 commonAttr.id / publishedItemId） */
+function objectId(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  const pick = (o, keys) => {
+    for (const k of keys) {
+      const v = o[k];
+      if ((typeof v === 'string' || typeof v === 'number') && String(v).length >= 6) return String(v);
+    }
+    return null;
+  };
+  const direct = pick(obj, ['id', 'item_id', 'publishedItemId', 'published_item_id', 'work_id', 'draft_id']);
+  if (direct) return direct;
+  if (obj.commonAttr && typeof obj.commonAttr === 'object') {
+    return pick(obj.commonAttr, ['id', 'publishedItemId', 'effectId']);
+  }
+  return null;
+}
+
+/** 找封面图 URL（coverUrl / cover_url / cover 等） */
+function findCoverUrl(obj) {
+  return deepFind(obj, (o) => {
+    for (const k of ['coverUrl', 'cover_url', 'cover', 'posterUrl', 'poster_url', 'image_url', 'imageUrl']) {
+      const v = o[k];
+      if (typeof v === 'string' && /^https?:\/\//.test(v)) return v;
+    }
+    return null;
+  });
+}
+
+function deepFirstString(obj, keys) {
+  return deepFind(obj, (o) => firstString(o, keys));
+}
+
+const PROMPT_KEYS = ['prompt', 'text', 'description', 'prompt_text', 'input'];
+
+/**
+ * 提取提示词：先只找 prompt / prompt_text / input 这类明确字段，找不到再退到 text / description。
+ * 分两轮是为了不让 author.description（作者简介）这类字段抢在 prompt 前面。
+ */
+function extractPromptSmart(obj) {
+  return extractPrompt(obj, ['prompt', 'prompt_text', 'input']) || extractPrompt(obj, ['text', 'description']);
+}
+
+/** 从一个作品对象（接口返回的条目 / 详情页 _ROUTER_DATA 的 workDetail.value）提取保存用的 meta */
+function metaFromWorkObject(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  const prompt = extractPromptSmart(obj);
+  if (!prompt) return null;
+  const user = obj.user || obj.author_info || obj.author || null;
+  return {
+    prompt,
+    negativePrompt: firstString(obj, ['negative_prompt', 'negativePrompt', 'userNegativePrompt']) || deepFirstString(obj, ['negative_prompt', 'negativePrompt', 'userNegativePrompt']),
+    model: firstString(obj, ['model_name', 'modelName', 'model_version', 'model']) || deepFirstString(obj, ['modelName', 'model_name', 'model_version']) || (user ? firstString(user, ['model_name']) : null),
+    title: firstString(obj, ['title']) || deepFirstString(obj, ['title']),
+    author: firstString(obj, ['author_name', 'authorName', 'user_name', 'nickname', 'nick_name']) || (user ? firstString(user, ['name', 'nickname', 'user_name', 'authorName']) : null),
+    videoUrl: findVideoUrl(obj),
+    coverUrl: findCoverUrl(obj),
+    duration: findDuration(obj),
+    aspectRatio: findAspectRatio(obj),
+    hasAudio: findHasAudio(obj),
+  };
 }
 
 // ---------- 即梦 ----------
@@ -176,50 +340,123 @@ const jimeng = {
   },
   findCards(root) {
     const cards = [];
+    const seenEls = new Set();
+    const push = (c) => {
+      if (!c || seenEls.has(c.el)) return;
+      seenEls.add(c.el);
+      cards.push(c);
+    };
+
+    // 1) 旧式链接卡片：整张卡片是 <a href="/work-detail/<id>">
     for (const a of root.querySelectorAll('a[href*="/detail/"], a[href*="/work-detail/"]')) {
       const href = a.getAttribute('href') || '';
       const externalId = idFromDetailHref(href);
       if (!externalId) continue;
       const imageUrl = pickCardImage(a);
       if (!imageUrl) continue;
-      cards.push({
+      push({
         el: a,
         externalId,
+        coverKey: coverKeyFromUrl(imageUrl),
         imageUrl,
         isVideo: detectVideo(a),
         sourceUrl: new URL(href, location.origin).toString(),
       });
     }
+
+    // 2) 探索页「灵感」瀑布流卡片：div.feed-item-*，封面 img.cover-*，DOM 里没有作品 ID / 链接
+    for (const el of root.querySelectorAll('[class*="feed-item-"]')) {
+      if (seenEls.has(el)) continue;
+      const imageUrl = pickCardImage(el);
+      if (!imageUrl) continue;
+      const coverKey = coverKeyFromUrl(imageUrl);
+      if (!coverKey) continue;
+      push({
+        el,
+        externalId: `img:${coverKey}`,
+        coverKey,
+        imageUrl,
+        isVideo: detectVideo(el),
+        sourceUrl: location.href,
+        authorName: textOf(el, '[class*="username"]'),
+      });
+    }
+
+    // 3) 探索页「短片」瀑布流卡片：div.masonry-card-*（视频，封面懒加载，可能还没有 img）
+    for (const el of root.querySelectorAll('[class*="masonry-card-"]')) {
+      if (seenEls.has(el)) continue;
+      const imageUrl = pickCardImage(el);
+      const title = textOf(el, '[class*="title"]');
+      const coverKey = coverKeyFromUrl(imageUrl);
+      if (!coverKey && !title) continue;
+      push({
+        el,
+        externalId: coverKey ? `vid:${coverKey}` : `title:${String(title).slice(0, 80)}`,
+        coverKey,
+        imageUrl,
+        isVideo: true,
+        sourceUrl: location.href,
+        title,
+        authorName: textOf(el, '[class*="author-name"]'),
+      });
+    }
     return cards;
   },
-  findMeta(cached, externalId) {
+  findMeta(cached, card) {
     const idKeys = ['draft_id', 'item_id', 'work_id', 'aigc_draft_id', 'draftId', 'id'];
-    const promptKeys = ['prompt', 'text', 'description', 'prompt_text', 'input'];
-    const objs = findObjectsByKeyValue(cached, idKeys, externalId);
+    const c = typeof card === 'string' ? { externalId: card } : (card || {});
+    let objs = [];
+    if (c.externalId && !/^(img|vid|title):/.test(c.externalId)) {
+      objs = findObjectsByKeyValue(cached, idKeys, c.externalId);
+    }
+    if (!objs.length && c.coverKey) {
+      const hit = findObjectByCoverKey(cached, c.coverKey, PROMPT_KEYS);
+      if (hit) objs = [hit];
+    }
+    if (!objs.length && c.title) {
+      const hit = findObjectByTitle(cached, c.title, PROMPT_KEYS);
+      if (hit) objs = [hit];
+    }
     for (const obj of objs) {
-      const prompt = extractPrompt(obj, promptKeys);
-      if (!prompt) continue;
-      const user = obj.user || obj.author_info || obj.author || null;
-      return {
-        prompt,
-        negativePrompt: firstString(obj, ['negative_prompt', 'negativePrompt']),
-        model: firstString(obj, ['model_name', 'modelName', 'model_version', 'model']) || (user ? firstString(user, ['model_name']) : null),
-        title: firstString(obj, ['title']),
-        author: firstString(obj, ['author_name', 'authorName', 'user_name', 'nickname', 'nick_name']) || (user ? firstString(user, ['nickname', 'name', 'user_name']) : null),
-        videoUrl: findVideoUrl(obj),
-        duration: findDuration(obj),
-        aspectRatio: findAspectRatio(obj),
-        hasAudio: findHasAudio(obj),
-      };
+      const meta = metaFromWorkObject(obj);
+      if (meta) return meta;
     }
     return null;
+  },
+  /** 直接从一个作品对象取 meta（详情页 SSR 的 workDetail.value 用） */
+  metaFromObject(obj) {
+    return metaFromWorkObject(obj);
+  },
+  /** 接口缓存里没有提示词时用：按封面哈希找作品 ID，再去请求详情页 */
+  findIdByCoverKey(cached, coverKey) {
+    return objectId(findObjectByCoverKey(cached, coverKey, null));
+  },
+  findIdByTitle(cached, title) {
+    return objectId(findObjectByTitle(cached, title, null));
   },
 };
 
 const adapters = [jimeng];
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { PLATFORMS, adapters, findObjectsByKeyValue, extractPrompt, findVideoUrl, findDuration, findAspectRatio, numberToRatio, detectVideo, idFromDetailHref };
+  module.exports = {
+    PLATFORMS,
+    adapters,
+    findObjectsByKeyValue,
+    findObjectByCoverKey,
+    findObjectByTitle,
+    objectId,
+    findCoverUrl,
+    coverKeyFromUrl,
+    extractPrompt,
+    metaFromWorkObject,
+    findVideoUrl,
+    findDuration,
+    findAspectRatio,
+    numberToRatio,
+    detectVideo,
+    idFromDetailHref,
+  };
 } else {
   window.__pvAdapters = adapters;
   window.__pvPlatforms = PLATFORMS;

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AtriAI 提示词助手",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "在即梦等平台的图片角落注入「保存提示词」按钮，一键把提示词和图片存进你的 AtriAI 提示词库。",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],
